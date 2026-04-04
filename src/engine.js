@@ -413,6 +413,8 @@ export function createGameEngine() {
 
   function snapshot() {
     const you = state.graph.nodes.get(state.youId);
+    const daysUntilPurge = state.params.purgePeriod - (state.t % state.params.purgePeriod);
+
     return {
       day: state.t,
       budget: state.budget,
@@ -425,6 +427,7 @@ export function createGameEngine() {
       purgeCount: state.purgeCount,
       maxPurges: PURGE_FINAL_LIMIT,
       friendBudget: state.budget,
+      daysUntilPurge,
     };
   }
 
@@ -631,6 +634,8 @@ export function createGameEngine() {
     reset(params);
     seedWorld();
     log('Welcome to the tale of long friendships. The network hums with distant voices.');
+    log('Your goal is to survive 13 Purges. Each Purge removes those with the lowest scores.');
+    log('Score is influenced by random Shocks. Your Caste affects your reach and how Shocks hit you.');
     beginPick('initial');
     return {
       events: story.slice(),

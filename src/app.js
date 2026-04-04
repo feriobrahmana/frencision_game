@@ -162,6 +162,7 @@ function renderStats(snapshot) {
     { label: 'SCORE', val: snapshot.youScore.toFixed(1) },
     { label: 'BUDGET', val: snapshot.friendBudget },
     { label: 'CASTE', val: snapshot.youCaste },
+    { label: 'NEXT PURGE', val: `${snapshot.daysUntilPurge}d` },
     { label: 'SIZE', val: snapshot.totalNodes },
   ];
 
