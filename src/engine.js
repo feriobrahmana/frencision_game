@@ -4,6 +4,67 @@ import { addNode, addEdge, removeNode, neighbors, hasEdge } from './graph.js';
 
 const CASTE_LIST = ['The Privileged', 'The Stable', 'The Poor'];
 
+const TRAITS = [
+  'Ambitious', 'Wary', 'Generous', 'Secretive', 'Charismatic',
+  'Stoic', 'Cunning', 'Earnest', 'Volatile', 'Resourceful',
+  'Pragmatic', 'Idealistic', 'Cynical', 'Loyal', 'Opportunistic'
+];
+
+const NARRATIVE_EVENTS = {
+  'The Privileged': {
+    pos: [
+      'Insider Investment Tip',
+      'Media Empire Expansion',
+      'Exclusive Gala Success',
+      'Lobbying Breakthrough',
+      'Tech Patent Approval'
+    ],
+    neg: [
+      'Corruption Scandal',
+      'Asset Freeze Order',
+      'Public Relations Disaster',
+      'Market Manipulation Inquiry',
+      'Inheritance Dispute'
+    ]
+  },
+  'The Stable': {
+    pos: [
+      'Professional Promotion',
+      'Community Grant Award',
+      'Successful Local Project',
+      'Academic Recognition',
+      'Civic Leadership Honor'
+    ],
+    neg: [
+      'Budgetary Cutbacks',
+      'Institutional Audit',
+      'Zoning Regulation Conflict',
+      'Unexpected Liability',
+      'Workplace Friction'
+    ]
+  },
+  'The Poor': {
+    pos: [
+      'Mutual Aid Surge',
+      'Localized Resource Discovery',
+      'Community Victory',
+      'Unexpected Windfall',
+      'Informal Network Support'
+    ],
+    neg: [
+      'Localized Resource Drought',
+      'Systemic Oversight',
+      'Infrastructure Failure',
+      'Increased Surveillance',
+      'Economic Squeeze'
+    ]
+  },
+  default: {
+    pos: ['Unexpected Good News', 'Social Gathering Success'],
+    neg: ['Minor Misfortune', 'Social Faux Pas']
+  }
+};
+
 const JOBS = {
   'The Privileged': [
     'Minister of Trade',
@@ -145,10 +206,10 @@ function sampleArray(arr, count) {
 }
 
 function determinePurgePhase(index) {
-  if (index <= 5) return { kind: 'median', label: 'median', analytics: 'median' };
-  if (index <= 8) return { kind: 'topPercent', percent: 0.25, label: 'top 25%', analytics: 'top25' };
-  if (index <= PURGE_FINAL_LIMIT) return { kind: 'topPercent', percent: 0.1, label: 'top 10%', analytics: 'top10' };
-  return { kind: 'median', label: 'median', analytics: 'median' };
+  if (index <= 5) return { kind: 'median', label: 'median', analytics: 'median', title: 'The Resource Thinning' };
+  if (index <= 8) return { kind: 'topPercent', percent: 0.25, label: 'top 25%', analytics: 'top25', title: 'The Gilded Filter' };
+  if (index <= PURGE_FINAL_LIMIT) return { kind: 'topPercent', percent: 0.1, label: 'top 10%', analytics: 'top10', title: 'The Final Reckoning' };
+  return { kind: 'median', label: 'median', analytics: 'median', title: 'Standard Purge' };
 }
 
 function computeMedianPlan(nodes) {
@@ -378,11 +439,16 @@ function bfsWithin(state, start, hops) {
   return seen;
 }
 
-function describeShock(kind, caste, job, delta, hops, affectedCount, youHit) {
+function describeShock(kind, caste, job, delta, hops, affectedCount, youHit, eventTitle, trait) {
   let source;
   if (job === 'You') source = 'You';
   else source = job ? `${job} of the ${caste}` : `The ${caste}`;
-  const mood = kind === 'pos' ? 'blessings' : 'misery';
+
+  let traitMsg = '';
+  if (trait === 'Charismatic' && kind === 'pos') traitMsg = ' (Their charisma spread the news further)';
+  else if (trait === 'Volatile') traitMsg = ' (Their volatility amplified the impact)';
+
+  const mood = eventTitle ? `triggered: ${eventTitle}${traitMsg}` : (kind === 'pos' ? 'blessings' : 'misery');
   const scope = hops === 1 ? 'nearby friends' : `${hops} hops of influence`;
   const impactLine = youHit
     ? 'You felt it directly.'
@@ -394,13 +460,14 @@ function describeShock(kind, caste, job, delta, hops, affectedCount, youHit) {
 }
 
 function describePurge(result, youRemoved) {
+  const intro = result.title ? `[${result.title}] ` : '';
   if (result.count === 0) {
-    return `The council whispered about a purge but decided everyone had proven themselves (${result.rule}).`;
+    return `${intro}The council whispered about a purge but decided everyone had proven themselves (${result.rule}).`;
   }
   if (youRemoved) {
-    return `The purge landed on you. Your connections scatter as you fade from the network.`;
+    return `${intro}The purge landed on you. Your connections scatter as you fade from the network.`;
   }
-  return `${result.count} souls were cut under the ${result.rule} rule. Survivors tightened their circles.`;
+  return `${intro}${result.count} souls were cut under the ${result.rule} rule. Survivors tightened their circles.`;
 }
 
 export function createGameEngine() {
@@ -466,12 +533,16 @@ export function createGameEngine() {
       score: 0,
       category: state.youCaste,
       job: 'You',
+      trait: 'Determined',
     });
     state.youId = youId;
     for (let i = 0; i < 3; i += 1) {
       const id = addNode(state.graph, { friendly: rand(), score: 0 });
       const node = state.graph.nodes.get(id);
-      if (node) node.job = jobForCaste(node.category);
+      if (node) {
+        node.job = jobForCaste(node.category);
+        node.trait = choice(TRAITS);
+      }
     }
     const youNode = state.graph.nodes.get(youId);
     if (youNode) youNode.job = 'You';
@@ -539,6 +610,7 @@ export function createGameEngine() {
       threshold: plan.threshold,
       rule: phase.kind === 'median' ? `median ${plan.threshold.toFixed(2)}` : phase.label,
       youRemoved,
+      title: phase.title,
     };
   }
 
@@ -548,7 +620,10 @@ export function createGameEngine() {
     for (let i = 0; i < spawns; i += 1) {
       const id = addNode(state.graph, { friendly: Math.random(), score: 0 });
       const node = state.graph.nodes.get(id);
-      if (node) node.job = jobForCaste(node.category);
+      if (node) {
+        node.job = jobForCaste(node.category);
+        node.trait = choice(TRAITS);
+      }
       newcomers.push(id);
     }
     return newcomers;
@@ -567,25 +642,42 @@ export function createGameEngine() {
     const positiveProb = clamp(positiveRule.prob ?? CASTE_SHOCK_RULES.default.positive.prob, 0, 1);
     const isPositive = Math.random() < positiveProb;
     const outcome = isPositive ? positiveRule : negativeRule;
-    const delta = outcome.delta;
-    const hops = outcome.hops;
+    let delta = outcome.delta;
+    let hops = outcome.hops;
     const kind = isPositive ? 'pos' : 'neg';
+
+    // Trait Modifiers
+    if (srcNode?.trait === 'Charismatic' || srcNode?.trait === 'Generous') {
+      if (isPositive) hops += 1;
+    } else if (srcNode?.trait === 'Volatile') {
+      delta *= 1.5;
+    }
+
+    const eventTitle = choice(NARRATIVE_EVENTS[caste]?.[kind] || NARRATIVE_EVENTS.default[kind]);
     const affected = bfsWithin(state, src, hops);
     for (const id of affected) {
       const node = state.graph.nodes.get(id);
-      if (node) node.score += delta;
+      if (!node) continue;
+
+      let finalDelta = delta;
+      if (node.trait === 'Ambitious') finalDelta *= 1.2;
+      else if (node.trait === 'Wary') finalDelta *= 0.8;
+
+      node.score += finalDelta;
     }
-    state.lastShock = { src, affected, kind, delta, hops, caste };
+    state.lastShock = { src, affected, kind, delta, hops, caste, eventTitle };
   const youHit = affected.has(state.youId);
   return {
     src,
     caste,
     job: srcNode?.job || null,
+    trait: srcNode?.trait || null,
     delta,
     hops,
     kind,
     affectedCount: affected.size,
     youHit,
+    eventTitle,
     };
   }
 
@@ -719,6 +811,8 @@ export function createGameEngine() {
           shock.hops,
           shock.affectedCount,
           shock.youHit,
+          shock.eventTitle,
+          shock.trait
         ));
       }
     } else {

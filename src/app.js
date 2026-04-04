@@ -1,3 +1,22 @@
+const TRAIT_DESCRIPTIONS = {
+  'Ambitious': 'Amplifies all score changes by 20%.',
+  'Wary': 'Reduces all score changes by 20%.',
+  'Volatile': 'Amplifies the magnitude of shocks they trigger by 50%.',
+  'Charismatic': 'Positive shocks they trigger spread 1 hop further.',
+  'Generous': 'Positive shocks they trigger spread 1 hop further.',
+  'Determined': 'A steady soul in a shifting world.',
+  'Secretive': 'Quietly navigates the social currents.',
+  'Stoic': 'Endures the highs and lows with equal measure.',
+  'Cunning': 'Always looking for the hidden angle.',
+  'Earnest': 'Their sincerity is their greatest strength.',
+  'Resourceful': 'Finds opportunity in every crisis.',
+  'Pragmatic': 'Focuses on what works, not what is promised.',
+  'Idealistic': 'Believes in the potential of every connection.',
+  'Loyal': 'A steadfast ally in uncertain times.',
+  'Opportunistic': 'Quick to capitalize on the network\'s shifts.',
+  'Cynical': 'Their distrust of the system dampens the impact of any news.'
+};
+
 import { createGameEngine } from './engine.js';
 import { createRenderer } from './rendering.js';
 import { layoutGraph } from './layout.js';
@@ -138,7 +157,7 @@ function renderLog(lines) {
 
     // Simple parsing for style
     if (line.includes('Purge') || line.includes('erased') || line.includes('cut under')) div.classList.add('danger');
-    else if (line.includes('Shock') || line.includes('misery')) div.classList.add('shock');
+    else if (line.includes('Shock') || line.includes('triggered')) div.classList.add('shock');
     else if (line.includes('friend') || line.includes('hand') || line.includes('blessings')) div.classList.add('success');
     else if (line.includes('Day')) div.classList.add('highlight');
 
@@ -335,11 +354,15 @@ function renderTooltip(nodeId, x, y) {
     }
   }
 
+  const traitDesc = TRAIT_DESCRIPTIONS[node.trait] || 'A mysterious figure.';
+
   elNodeTooltip.innerHTML = `
     <h4>
       ${icon} ${node.job || 'Unknown'}
       <span>#${node.id}</span>
     </h4>
+    <div style="font-style: italic; color: var(--text-muted); margin-bottom: 4px;">"${node.trait || 'Determined'}"</div>
+    <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">${traitDesc}</div>
     <div class="tooltip-stats">
       <div>Caste <strong>${node.category}</strong></div>
       <div>Score <strong>${node.score.toFixed(1)}</strong></div>
