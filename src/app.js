@@ -178,11 +178,11 @@ function renderLog(lines) {
     const div = document.createElement('div');
     div.className = 'log-entry';
 
-    // Simple parsing for style
-    if (line.includes('Purge') || line.includes('erased') || line.includes('cut under')) div.classList.add('danger');
-    else if (line.includes('Shock') || line.includes('misery')) div.classList.add('shock');
-    else if (line.includes('friend') || line.includes('hand') || line.includes('blessings')) div.classList.add('success');
-    else if (line.includes('Day')) div.classList.add('highlight');
+    // Style by content type
+    if (line.includes('Purge') || line.includes('eliminated') || line.includes('Eliminated') || line.includes('Council took') || line.includes('Erased')) div.classList.add('danger');
+    else if (line.includes('fallout') || line.includes('blast radius') || line.includes('tremor') || line.includes('wave') || line.includes('surge of influence')) div.classList.add('shock');
+    else if (line.includes('alliance') || line.includes('sought') || line.includes('accepted')) div.classList.add('success');
+    else if (line.includes('Day ') || line.includes('machinery')) div.classList.add('highlight');
 
     div.textContent = line;
     elLog.appendChild(div);
@@ -217,11 +217,11 @@ function renderStats(snapshot) {
 
   // Update status overlay
   if (snapshot.gameOver) {
-    elVizStatus.textContent = "SIGNAL LOST";
+    elVizStatus.textContent = "ELIMINATED FROM THE RECORD";
     elVizStatus.style.color = "var(--danger)";
     elProgressContainer.classList.add('hidden');
   } else {
-    elVizStatus.textContent = `Signal Active · ${snapshot.friends} connections`;
+    elVizStatus.textContent = `Coalition Active · ${snapshot.friends} allies`;
     elVizStatus.style.color = "var(--success)";
 
     // Progress Bar Logic
@@ -293,7 +293,7 @@ function renderPrompt(prompt) {
       if (prompt.options.length === 0) {
         const warn = document.createElement('div');
         warn.className = 'log-entry shock';
-        warn.textContent = 'No one is in reach right now.';
+        warn.textContent = 'No one within reach. Expand your network or wait for the arena to shift.';
         elChoices.appendChild(warn);
       } else {
         for (const option of prompt.options) {

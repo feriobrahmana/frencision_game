@@ -344,7 +344,7 @@ function runCasteConnections(state, newcomerIds) {
           state.friends.add(node.id);
           recordFriendship(state, node.id);
           const job = node.job || `#${node.id}`;
-          log(`You were approached by ${job} of the ${node.category}. They added you to their network.`);
+          log(`${job} of the ${node.category} sought you out. A voluntary alliance — the rarest kind.`);
         }
       } else {
         const remaining = options.filter((id) => id !== targetId);
@@ -382,25 +382,25 @@ function describeShock(kind, caste, job, delta, hops, affectedCount, youHit) {
   let source;
   if (job === 'You') source = 'You';
   else source = job ? `${job} of the ${caste}` : `The ${caste}`;
-  const mood = kind === 'pos' ? 'blessings' : 'misery';
-  const scope = hops === 1 ? 'nearby friends' : `${hops} hops of influence`;
+  const mood = kind === 'pos' ? 'a surge of influence' : 'political fallout';
+  const scope = hops === 1 ? 'their immediate circle' : `${hops} degrees of the network`;
   const impactLine = youHit
-    ? 'You felt it directly.'
+    ? 'You were in the blast radius.'
     : affectedCount === 0
-      ? 'Nobody seemed to notice.'
-      : `${affectedCount} nodes were swept up.`;
+      ? 'The tremor found no one.'
+      : `${affectedCount} figures were caught in the wave.`;
   const deltaLabel = delta >= 0 ? `+${delta}` : `${delta}`;
   return `${source} sent ${mood} (${deltaLabel}) across ${scope}. ${impactLine}`;
 }
 
 function describePurge(result, youRemoved) {
   if (result.count === 0) {
-    return `The council whispered about a purge but decided everyone had proven themselves (${result.rule}).`;
+    return `The Council convened — then stood down. Every faction held enough sway to survive this round (${result.rule}).`;
   }
   if (youRemoved) {
-    return `The purge landed on you. Your connections scatter as you fade from the network.`;
+    return `The Purge found you. Your coalition scattered. You are gone from the network.`;
   }
-  return `${result.count} souls were cut under the ${result.rule} rule. Survivors tightened their circles.`;
+  return `${result.count} figures were eliminated under the ${result.rule} threshold. Power consolidated among those who remain.`;
 }
 
 export function createGameEngine() {
@@ -485,7 +485,7 @@ export function createGameEngine() {
         reason: state.pendingPick.reason,
         options: state.pendingPick.options.map((node) => ({
           id: node.id,
-          label: `${node.job || `#${node.id}`} (#${node.id}) · ${node.category} · score ${node.score.toFixed(1)}`,
+          label: `${node.job || `#${node.id}`} (#${node.id}) · ${node.category} · influence ${node.score.toFixed(1)}`,
         })),
         canSkip: true,
         message: state.pendingPick.message,
@@ -515,8 +515,8 @@ export function createGameEngine() {
       reason,
       options: nodes,
       message: reason === 'initial'
-        ? 'First impressions matter. Choose one newcomer to stand beside you.'
-        : `It is time to extend a hand. Choose wisely among those within your reach (reason: ${reason}).`,
+        ? 'Your first move defines your trajectory. Choose someone to stand in your corner.'
+        : 'A seat at the table opens. Choose your next ally — reach is finite, and so is time.',
     };
     state.waitingFor = null;
   }
@@ -604,8 +604,8 @@ export function createGameEngine() {
     const youNode = state.graph.nodes.get(state.youId);
     if (!youNode) {
       state.gameOver = true;
-      state.gameOverReason = 'Erased from History';
-      state.gameOverText = 'You were erased before the final reckoning. Your story ends nameless.';
+      state.gameOverReason = 'Erased from the Record';
+      state.gameOverText = 'You fell before the final reckoning. Your name was removed from the ledger.';
       log(state.gameOverText);
       return true;
     }
@@ -615,23 +615,23 @@ export function createGameEngine() {
     }
     if (youNode.score >= maxScore) {
       state.gameOver = true;
-      state.gameOverReason = `Victory (${state.youCaste}): The Highest Peak`;
-      state.gameOverText = 'The thirteenth purge froze the world in place. You stood tallest among those who endured.';
+      state.gameOverReason = `Supreme Command (${state.youCaste})`;
+      state.gameOverText = 'Thirteen Purges. When the last one settled, you towered above all who remained. You did not merely survive — you conquered.';
       log(state.gameOverText);
     } else if (state.youCaste === 'The Privileged') {
       state.gameOver = true;
-      state.gameOverReason = 'Victory (Privileged): A Gilded Cage';
-      state.gameOverText = 'You weathered every purge, but another claimed the final throne. Even privilege has ceilings.';
+      state.gameOverReason = 'Survivor (Privileged): A Gilded Cage';
+      state.gameOverText = 'You endured every Purge and rose to the upper tier — but someone climbed higher. The throne passed to another. Power has a way of humbling even the privileged.';
       log(state.gameOverText);
     } else if (state.youCaste === 'The Stable') {
       state.gameOver = true;
-      state.gameOverReason = 'Survival (Stable): The Middle Path';
-      state.gameOverText = 'The world cooled after thirteen purges. You survived, steady if unremarkable.';
+      state.gameOverReason = 'Survivor (Stable): The Apparatus';
+      state.gameOverText = 'You played it steady, stayed in the middle, and kept the machine running around you. Thirteen Purges could not touch you. Unremarkable, perhaps — but alive.';
       log(state.gameOverText);
     } else {
       state.gameOver = true;
-      state.gameOverReason = 'Survival (Poor): From the Ashes';
-      state.gameOverText = 'Thirteen purges later, you remain—scarred, humbled, but alive among the Poor.';
+      state.gameOverReason = 'Survivor (Poor): Against All Odds';
+      state.gameOverText = 'They counted you out at every Purge. You survived each one from the bottom. That kind of endurance is its own form of power.';
       log(state.gameOverText);
     }
     if (state.gameOver) {
@@ -643,9 +643,9 @@ export function createGameEngine() {
   function startGame(params = {}) {
     reset(params);
     seedWorld();
-    log('Welcome to the tale of long friendships. The network hums with distant voices.');
-    log('Your goal is to survive 13 Purges. Each Purge removes those with the lowest scores.');
-    log('Score is influenced by random Shocks. Your Caste affects your reach and how Shocks hit you.');
+    log('The network is live. Power moves through it like current — silent, until it strikes.');
+    log('13 Purges stand between you and the top. The Council eliminates those whose influence has decayed. Do not be among them.');
+    log('Shocks are the political tremors that reshape scores across the network. Your Caste determines your exposure — and your reach.');
     beginPick('initial');
     return {
       events: story.slice(),
@@ -665,7 +665,7 @@ export function createGameEngine() {
     }
     state.t += 1;
     log('--------------------------');
-    log(`Day ${state.t}: the network stirs.`);
+    log(`Day ${state.t}. The machinery turns.`);
 
     let purgeSummary = null;
     if (state.t > 0 && state.t % state.params.purgePeriod === 0) {
@@ -675,8 +675,8 @@ export function createGameEngine() {
       log(purgeSummary);
       if (result.youRemoved) {
         state.gameOver = true;
-        state.gameOverReason = 'Purged';
-        state.gameOverText = 'You are forgotten. The story closes abruptly.';
+        state.gameOverReason = 'Eliminated by the Council';
+        state.gameOverText = 'The Council took you. Your name will not appear in the final record.';
         log(state.gameOverText);
         log(formatFriendSummary(state));
         return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
@@ -692,15 +692,15 @@ export function createGameEngine() {
         .map((id) => state.graph.nodes.get(id))
         .filter(Boolean)
         .map((node) => `${node.job || 'Newcomer'} (#${node.id})`);
-      log(`Newcomers drifted in: ${arrivals.join(', ')}.`);
+      log(`New players entered the arena: ${arrivals.join(', ')}.`);
     } else {
-      log('No new faces today; the air felt still.');
+      log('No new arrivals. The factions consolidated in silence.');
     }
     const connections = runCasteConnections(state, newcomers);
     if (connections.newEdges > 0) {
-      log(`${connections.newEdges} new ties formed quietly among the crowd.`);
+      log(`${connections.newEdges} new alliances were quietly brokered.`);
     } else {
-      log('Everyone kept to themselves, wary of fresh risks.');
+      log('The factions held their ground. No one reached across today.');
     }
 
     recomputeYouCaste(state);
@@ -719,7 +719,7 @@ export function createGameEngine() {
         ));
       }
     } else {
-      log('No shocks rippled today.');
+      log('The Council held its hand. A quiet day is rarely a safe one.');
     }
 
     if (state.budget > 0 && state.t % state.params.pickPeriod === 0) {
@@ -779,10 +779,10 @@ export function createGameEngine() {
       recordFriendship(state, id);
       state.budget -= 1;
       const job = target.job || `#${id}`;
-      log(`You reached out to ${job} of the ${target.category}. They clasped your hand. Budget left: ${state.budget}.`);
+      log(`You extended an alliance to ${job} of the ${target.category}. They accepted. Influence budget remaining: ${state.budget}.`);
       recomputeYouCaste(state);
     } else {
-      log(`Your invitation to #${id} faltered. No edge formed.`);
+      log(`Your approach to #${id} was refused. No alliance formed.`);
     }
     state.pendingPick = null;
     if (!state.gameOver) state.waitingFor = 'continue';
@@ -802,7 +802,7 @@ export function createGameEngine() {
         snapshot: snapshot(),
       };
     }
-    log('You let the invitation window pass. Sometimes patience is its own gamble.');
+    log('You let the window close. Strategic patience — or a missed opportunity. Only the outcome will tell.');
     state.pendingPick = null;
     if (!state.gameOver) state.waitingFor = 'continue';
     return {
