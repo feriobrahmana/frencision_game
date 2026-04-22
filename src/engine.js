@@ -527,6 +527,15 @@ export function createGameEngine() {
     const phase = determinePurgePhase(upcoming);
     const plan = computePurgePlan(nodes, phase);
     const youRemoved = plan.toPurge.includes(state.youId);
+
+    // Capture positions before deletion so the renderer can animate them
+    const purgedNodes = plan.toPurge
+      .map(id => {
+        const n = state.graph.nodes.get(id);
+        return n ? { id: n.id, x: n.x, y: n.y, category: n.category } : null;
+      })
+      .filter(Boolean);
+
     for (const id of plan.toPurge) {
       removeNode(state.graph, id);
       state.friends.delete(id);
@@ -539,6 +548,7 @@ export function createGameEngine() {
       threshold: plan.threshold,
       rule: phase.kind === 'median' ? `median ${plan.threshold.toFixed(2)}` : phase.label,
       youRemoved,
+      purgedNodes,
     };
   }
 
@@ -645,19 +655,13 @@ export function createGameEngine() {
   }
 
   function continueGame() {
+    let purgedNodes = [];
+
     if (state.pendingPick) {
-      return {
-        events: [],
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
+      return { events: [], prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
     }
     if (state.gameOver) {
-      return {
-        events: [],
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
+      return { events: [], prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
     }
     state.t += 1;
     log('--------------------------');
@@ -666,6 +670,7 @@ export function createGameEngine() {
     let purgeSummary = null;
     if (state.t > 0 && state.t % state.params.purgePeriod === 0) {
       const result = performPurge();
+      purgedNodes = result.purgedNodes;
       purgeSummary = describePurge(result, result.youRemoved);
       log(purgeSummary);
       if (result.youRemoved) {
@@ -674,18 +679,10 @@ export function createGameEngine() {
         state.gameOverText = 'You are forgotten. The story closes abruptly.';
         log(state.gameOverText);
         log(formatFriendSummary(state));
-        return {
-          events: story.slice(),
-          prompt: ensurePrompt(),
-          snapshot: snapshot(),
-        };
+        return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
       }
       if (checkEndgame()) {
-        return {
-          events: story.slice(),
-          prompt: ensurePrompt(),
-          snapshot: snapshot(),
-        };
+        return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
       }
     }
 
@@ -731,11 +728,7 @@ export function createGameEngine() {
       state.waitingFor = 'continue';
     }
 
-    return {
-      events: story.slice(),
-      prompt: ensurePrompt(),
-      snapshot: snapshot(),
-    };
+    return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
   }
 
   function befriend(id) {

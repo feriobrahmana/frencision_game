@@ -22,6 +22,9 @@
   --node-fill: #d4d4d8;   /* Zinc 300 */
   --node-stroke: #a1a1aa; /* Zinc 400 */
 
+  --node-privileged: #d97706;  /* Amber 600 — wealth */
+  --node-poor: #9ca3af;        /* Gray 400 — muted */
+
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 
@@ -48,6 +51,9 @@ html[data-theme="dark"] {
   --edge-default: rgba(255, 255, 255, 0.25); /* Brighter edges for dark mode */
   --node-fill: #3f3f46;
   --node-stroke: #52525b;
+
+  --node-privileged: #fbbf24;  /* Amber 400 — bright gold in dark mode */
+  --node-poor: #374151;        /* Gray 700 — very muted in dark mode */
 }
 
 * { box-sizing: border-box; }
@@ -385,4 +391,138 @@ canvas#networkCanvas { display: block; width: 100%; height: 100%; }
   .game-workspace { flex-direction: column; overflow: visible; }
   .viz-container { height: 50vh; min-height: 300px; }
   .narrative-panel { width: 100%; border-left: none; border-top: 1px solid var(--bg-surface); height: 60vh; }
+}
+
+/* --- TUTORIAL OVERLAY --- */
+.tutorial-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+  backdrop-filter: blur(4px);
+}
+
+.tutorial-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--bg-surface);
+  border-radius: var(--radius-lg);
+  padding: 40px 40px 32px;
+  width: 100%;
+  max-width: 520px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.tutorial-slide h2 {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0 0 16px;
+  color: var(--text-main);
+}
+
+.tutorial-slide p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-muted);
+  margin: 8px 0;
+}
+
+.tutorial-slide ul {
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--text-muted);
+  padding-left: 20px;
+  margin: 10px 0;
+}
+
+.tutorial-slide li strong { color: var(--text-main); }
+
+.tut-icon {
+  font-size: 36px;
+  text-align: center;
+  margin-bottom: 20px;
+  letter-spacing: 8px;
+  color: var(--text-main);
+}
+
+.tutorial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.tutorial-nav-btn { padding: 10px 22px; font-size: 14px; }
+.tutorial-nav-btn:disabled { opacity: 0.35; cursor: default; }
+
+.tutorial-dots { display: flex; gap: 8px; }
+
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bg-surface);
+  transition: background 0.2s;
+}
+
+.tut-dot.active { background: var(--accent); }
+
+/* --- ANALYTICS PANEL --- */
+.analytics-panel {
+  background: var(--bg-dark);
+  border-top: 1px solid var(--bg-surface);
+  padding: 10px 12px 12px;
+  flex-shrink: 0;
+  transition: background 0.3s, border 0.3s;
+}
+
+.analytics-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.analytics-title {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-family: var(--font-mono);
+}
+
+.analytics-charts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.chart-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.chart-item canvas {
+  display: block;
+  width: 100%;
+  height: 36px;
+  background: var(--bg-panel);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--bg-surface);
+}
+
+.chart-item span {
+  font-size: 9px;
+  color: var(--text-dim);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
