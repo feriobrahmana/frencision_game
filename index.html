@@ -70,8 +70,9 @@
             <small style="font-size: 10px; color: var(--text-dim); text-transform: none; display: block; margin-top: 4px;">Max Invites</small>
           </label>
         </div>
-        <div class="form-actions">
-          <button type="button" id="btnStart" class="btn btn-xl btn-primary">Initialize Network</button>
+        <div class="form-actions" style="display: flex; gap: 12px;">
+          <button type="button" id="btnHowToPlay" class="btn btn-xl" style="background: var(--bg-surface); color: var(--text-main); flex: 1;">How to Play</button>
+          <button type="button" id="btnStart" class="btn btn-xl btn-primary" style="flex: 2;">Initialize Network</button>
         </div>
       </form>
     </div>
@@ -157,10 +158,76 @@
           <div id="choices" class="choice-grid"></div>
           <div id="notice" class="control-notice"></div>
         </div>
+        <div class="analytics-panel">
+          <div class="analytics-header">
+            <span class="analytics-title">Network Analytics</span>
+            <button id="btnDownloadCSV" class="btn-icon" title="Download CSV" style="font-size: 11px; padding: 4px 8px;">↓ CSV</button>
+          </div>
+          <div class="analytics-charts">
+            <div class="chart-item"><canvas id="chartAvgDeg"></canvas><span>Avg Degree</span></div>
+            <div class="chart-item"><canvas id="chartDensity"></canvas><span>Density</span></div>
+            <div class="chart-item"><canvas id="chartCluster"></canvas><span>Clustering</span></div>
+            <div class="chart-item"><canvas id="chartGini"></canvas><span>Gini</span></div>
+            <div class="chart-item"><canvas id="chartAffected"></canvas><span>Shock Affected</span></div>
+            <div class="chart-item"><canvas id="chartPurged"></canvas><span>Purged</span></div>
+          </div>
+        </div>
       </aside>
 
     </div>
   </main>
+
+  <!-- TUTORIAL OVERLAY -->
+  <div id="tutorialOverlay" class="tutorial-overlay hidden">
+    <div class="tutorial-card">
+      <div class="tutorial-content">
+
+        <div class="tutorial-slide" id="tSlide0">
+          <div class="tut-icon">✕</div>
+          <h2>Survive 13 Purges</h2>
+          <p>You are a node in a living social network. Every few days a <strong>Purge</strong> eliminates nodes with the lowest scores. Your mission: survive all 13 and reach the final reckoning.</p>
+          <p>Your <strong>score</strong> rises and falls with random Shock events. Fall below the threshold and you're erased from the network.</p>
+        </div>
+
+        <div class="tutorial-slide hidden" id="tSlide1">
+          <div class="tut-icon">⬢ ■ ●</div>
+          <h2>Three Castes</h2>
+          <p>Every node belongs to a <strong>Caste</strong> shaped by who they know:</p>
+          <ul>
+            <li><strong>⬢ The Privileged</strong> — Wide reach, big swings. Connect to them to climb.</li>
+            <li><strong>■ The Stable</strong> — Balanced exposure. A reliable middle ground.</li>
+            <li><strong>● The Poor</strong> — Narrow reach. Mostly negative shocks.</li>
+          </ul>
+          <p>Your own Caste is determined by the majority among your connections — it shifts as you gain or lose friends.</p>
+        </div>
+
+        <div class="tutorial-slide hidden" id="tSlide2">
+          <div class="tut-icon">⚡</div>
+          <h2>Shocks Rock the Network</h2>
+          <p>Every few days a random node sends a <strong>Shock</strong> rippling outward, raising or lowering scores across multiple hops.</p>
+          <p>Privileged shocks hit hard. Poor shocks spread far but weakly. Being well-connected means more exposure — every friend is a risk and an opportunity.</p>
+        </div>
+
+        <div class="tutorial-slide hidden" id="tSlide3">
+          <div class="tut-icon">⊕</div>
+          <h2>Spend Your Social Battery</h2>
+          <p>You have a limited <strong>Social Battery</strong> to spend on invitations. Use it to befriend nodes within your reach. Budget is finite — choose carefully.</p>
+          <p>Others may also approach <em>you</em> passively. Surround yourself with the right people before the next Purge strikes.</p>
+        </div>
+
+      </div>
+      <div class="tutorial-footer">
+        <button id="tutPrev" class="btn tutorial-nav-btn" disabled>← Back</button>
+        <div id="tutDots" class="tutorial-dots">
+          <span class="tut-dot active"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+          <span class="tut-dot"></span>
+        </div>
+        <button id="tutNext" class="btn btn-primary tutorial-nav-btn">Next →</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="src/app.js"></script>
 </body>

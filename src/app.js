@@ -3,6 +3,8 @@ import { createRenderer } from './rendering.js';
 import { layoutGraph } from './layout.js';
 import { clamp } from './helpers.js';
 import { neighbors } from './graph.js';
+import { createAnalyticsStore } from './analytics.js';
+import { createCharts } from './charts.js';
 
 const engine = createGameEngine();
 
@@ -33,12 +35,52 @@ const form = document.getElementById('configForm');
 const btnStart = document.getElementById('btnStart');
 const btnTheme = document.getElementById('btnTheme');
 const btnLobbyTheme = document.getElementById('btnLobbyTheme');
+const btnHowToPlay = document.getElementById('btnHowToPlay');
+
+// Tutorial
+const tutorialOverlay = document.getElementById('tutorialOverlay');
+const tutPrev = document.getElementById('tutPrev');
+const tutNext = document.getElementById('tutNext');
+const tutDots = document.querySelectorAll('.tut-dot');
+const tutSlides = document.querySelectorAll('.tutorial-slide');
+let tutSlideIndex = 0;
+
+function tutGoto(idx) {
+  tutSlides[tutSlideIndex].classList.add('hidden');
+  tutDots[tutSlideIndex].classList.remove('active');
+  tutSlideIndex = idx;
+  tutSlides[tutSlideIndex].classList.remove('hidden');
+  tutDots[tutSlideIndex].classList.add('active');
+  tutPrev.disabled = tutSlideIndex === 0;
+  tutNext.textContent = tutSlideIndex === tutSlides.length - 1 ? 'Got it!' : 'Next →';
+}
+
+function openTutorial() {
+  tutGoto(0);
+  tutorialOverlay.classList.remove('hidden');
+}
+
+function closeTutorial() {
+  tutorialOverlay.classList.add('hidden');
+}
+
+tutPrev.addEventListener('click', () => { if (tutSlideIndex > 0) tutGoto(tutSlideIndex - 1); });
+tutNext.addEventListener('click', () => {
+  if (tutSlideIndex < tutSlides.length - 1) tutGoto(tutSlideIndex + 1);
+  else closeTutorial();
+});
+tutorialOverlay.addEventListener('click', (e) => { if (e.target === tutorialOverlay) closeTutorial(); });
+if (btnHowToPlay) btnHowToPlay.addEventListener('click', openTutorial);
 
 // Visualization State
 let renderer = null;
 let animFrameId = null;
 let isGameRunning = false;
 let pendingPickOptions = null; // Store current options to map clicks to actions
+
+// Analytics State
+let analyticsStore = null;
+let charts = null;
 
 // Theme State
 function toggleTheme() {
@@ -238,7 +280,7 @@ function renderPrompt(prompt) {
        break;
 
     case 'continue':
-      attachButton('End Day ->', () => {
+      attachButton('Next Day →', () => {
         const update = engine.continueGame();
         renderAll(update);
       }, { variant: 'primary' });
@@ -289,10 +331,20 @@ function renderPrompt(prompt) {
 }
 
 function renderAll(update) {
+  // Trigger ghost animation before updating the rest of the UI
+  if (update.purgedNodes?.length && renderer) {
+    renderer.addGhosts(update.purgedNodes);
+  }
   renderLog(update.events || engine.getLog());
   renderStats(update.snapshot);
   renderPrompt(update.prompt);
-  renderCensus(engine.getRawState());
+  const state = engine.getRawState();
+  renderCensus(state);
+
+  // Analytics measurement (triggers chart redraw via onUpdate callback)
+  if (analyticsStore && update.snapshot) {
+    analyticsStore.measure(state.graph, update.snapshot.day);
+  }
 }
 
 // --- INTERACTION HANDLERS ---
@@ -367,6 +419,11 @@ function handleCanvasMove(e) {
     // Tooltip
     renderTooltip(hitId, x, y);
 
+    // Sync: canvas hover → table row highlight
+    const state = engine.getRawState();
+    const friendIds = hitId !== null ? neighbors(state.graph, hitId) : null;
+    highlightCensusRows(hitId, friendIds);
+
     // Optional cursor change
     canvas.style.cursor = (hitId !== null && pendingPickOptions && pendingPickOptions.has(hitId))
         ? 'pointer'
@@ -422,6 +479,18 @@ function startGame() {
   renderer = createRenderer(canvas, state);
   renderer.resize();
 
+  // Setup Analytics
+  charts = createCharts({
+    avgDeg:   document.getElementById('chartAvgDeg'),
+    density:  document.getElementById('chartDensity'),
+    cluster:  document.getElementById('chartCluster'),
+    gini:     document.getElementById('chartGini'),
+    affected: document.getElementById('chartAffected'),
+    purged:   document.getElementById('chartPurged'),
+  });
+  analyticsStore = createAnalyticsStore(data => charts.draw(data));
+  analyticsStore.reset();
+
   // Hook listeners
   window.onresize = () => renderer.resize();
 
@@ -442,4 +511,16 @@ btnRestart.addEventListener('click', () => {
   viewGameOver.classList.add('hidden');
   viewLobby.classList.remove('hidden');
   isGameRunning = false;
+});
+
+document.getElementById('btnDownloadCSV').addEventListener('click', () => {
+  if (!analyticsStore) return;
+  const csv = analyticsStore.toCSV();
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'network-analytics.csv';
+  a.click();
+  URL.revokeObjectURL(url);
 });

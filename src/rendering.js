@@ -3,13 +3,23 @@ const EXTRA_HIT_PAD = 8;
 export function createRenderer(canvas, state) {
   const ctx = canvas.getContext('2d');
   let hoveredId = null;
+  let ghostNodes = []; // { x, y, r, category, startTime }
 
   function setHovered(id) {
     hoveredId = id;
   }
 
   function getNodeRadius(node) {
-    return node.id === state.youId ? 12 : 8;
+    if (node.id === state.youId) return 14;
+    if (node.category === 'The Privileged') return 10;
+    if (node.category === 'The Stable') return 8;
+    return 6; // The Poor
+  }
+
+  function getRadiusByCategory(category) {
+    if (category === 'The Privileged') return 10;
+    if (category === 'The Stable') return 8;
+    return 6;
   }
 
   function getHitNode(x, y) {
@@ -100,11 +110,15 @@ export function createRenderer(canvas, state) {
     if (node.id === state.youId) {
         fill = getCss('--accent');
         stroke = getCss('--accent-hover');
-        // "You" always gets a special shape or just circle? Let's keep it caste-based but distinct color.
-        // Or maybe "You" is always a Star? No, let's stick to color.
     } else if (state.friends.has(node.id)) {
         fill = getCss('--success');
         stroke = '#059669';
+    } else if (node.category === 'The Privileged') {
+        fill = getCss('--node-privileged');
+        stroke = getCss('--node-privileged');
+    } else if (node.category === 'The Poor') {
+        fill = getCss('--node-poor');
+        stroke = getCss('--node-poor');
     }
 
     // Event Colors
@@ -139,13 +153,47 @@ export function createRenderer(canvas, state) {
     drawBadge(node.x, node.y - radius - 12, String(node.id));
   }
 
+  function addGhosts(nodes) {
+    const now = performance.now();
+    for (const n of nodes) {
+      ghostNodes.push({
+        x: n.x, y: n.y,
+        r: getRadiusByCategory(n.category),
+        category: n.category,
+        startTime: now,
+      });
+    }
+  }
+
   function draw() {
     const ratio = window.devicePixelRatio || 1;
+    const now = performance.now();
+    const GHOST_DURATION = 1400;
 
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+    // Ghost nodes (purge fade-out) — drawn before edges so they appear behind the live graph
+    ghostNodes = ghostNodes.filter(g => now - g.startTime < GHOST_DURATION);
+    for (const ghost of ghostNodes) {
+      const t = (now - ghost.startTime) / GHOST_DURATION;
+      const alpha = Math.max(0, 1 - t);
+
+      let shape = 'circle';
+      if (ghost.category === 'The Privileged') shape = 'hexagon';
+      else if (ghost.category === 'The Stable') shape = 'square';
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.shadowBlur = 18 * (1 - t);
+      ctx.shadowColor = '#ef4444';
+      drawShape(ghost.x, ghost.y, ghost.r * (1 + t * 0.6), shape);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Edges
     ctx.lineWidth = 1.5; // Slightly thicker for visibility
@@ -175,5 +223,5 @@ export function createRenderer(canvas, state) {
     draw();
   }
 
-  return { draw, resize, setHovered, getHitNode };
+  return { draw, resize, setHovered, getHitNode, addGhosts };
 }
