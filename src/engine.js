@@ -106,6 +106,11 @@ function jobForCaste(caste) {
   return choice(list);
 }
 
+function formatCasteName(caste) {
+  if (!caste) return 'the network';
+  return caste.startsWith('The ') ? caste : `the ${caste}`;
+}
+
 function nodesWithinDistance(graph, startId, maxDistance) {
   const visited = new Set([startId]);
   const reachable = new Set();
@@ -261,7 +266,7 @@ function computeAllowedPickIds(state) {
   return candidateIds.filter((id) => reachable.has(id));
 }
 
-function runCasteConnections(state, newcomerIds) {
+function runCasteConnections(state, newcomerIds, logEvent = null) {
   const maxEdges = state.params.edgesPerNode;
   if (maxEdges <= 0) return { newEdges: 0 };
 
@@ -344,7 +349,9 @@ function runCasteConnections(state, newcomerIds) {
           state.friends.add(node.id);
           recordFriendship(state, node.id);
           const job = node.job || `#${node.id}`;
-          log(`${job} of the ${node.category} sought you out. A voluntary alliance — the rarest kind.`);
+          if (logEvent) {
+            logEvent(`${job} of ${formatCasteName(node.category)} sought you out. A voluntary alliance — the rarest kind.`);
+          }
         }
       } else {
         const remaining = options.filter((id) => id !== targetId);
@@ -381,7 +388,7 @@ function bfsWithin(state, start, hops) {
 function describeShock(kind, caste, job, delta, hops, affectedCount, youHit) {
   let source;
   if (job === 'You') source = 'You';
-  else source = job ? `${job} of the ${caste}` : `The ${caste}`;
+  else source = job ? `${job} of ${formatCasteName(caste)}` : formatCasteName(caste);
   const mood = kind === 'pos' ? 'a surge of influence' : 'political fallout';
   const scope = hops === 1 ? 'their immediate circle' : `${hops} degrees of the network`;
   const impactLine = youHit
@@ -696,7 +703,7 @@ export function createGameEngine() {
     } else {
       log('No new arrivals. The factions consolidated in silence.');
     }
-    const connections = runCasteConnections(state, newcomers);
+    const connections = runCasteConnections(state, newcomers, log);
     if (connections.newEdges > 0) {
       log(`${connections.newEdges} new alliances were quietly brokered.`);
     } else {
@@ -779,7 +786,7 @@ export function createGameEngine() {
       recordFriendship(state, id);
       state.budget -= 1;
       const job = target.job || `#${id}`;
-      log(`You extended an alliance to ${job} of the ${target.category}. They accepted. Influence budget remaining: ${state.budget}.`);
+      log(`You extended an alliance to ${job} of ${formatCasteName(target.category)}. They accepted. Influence budget remaining: ${state.budget}.`);
       recomputeYouCaste(state);
     } else {
       log(`Your approach to #${id} was refused. No alliance formed.`);

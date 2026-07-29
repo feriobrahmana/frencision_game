@@ -524,3 +524,11 @@ document.getElementById('btnDownloadCSV').addEventListener('click', () => {
   a.click();
   URL.revokeObjectURL(url);
 });
+
+const btnDownloadCharts = document.getElementById('btnDownloadCharts');
+if (btnDownloadCharts) {
+  btnDownloadCharts.addEventListener('click', () => {
+    if (!charts) return;
+    charts.downloadPNG();
+  });
+}

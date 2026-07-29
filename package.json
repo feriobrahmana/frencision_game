@@ -1,4 +1,9 @@
 {
+  "type": "module",
+  "scripts": {
+    "start": "http-server .",
+    "test": "node verify_passive_friends.js"
+  },
   "devDependencies": {
     "http-server": "^14.1.1"
   }
