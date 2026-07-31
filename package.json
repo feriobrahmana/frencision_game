@@ -5,11 +5,26 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning tests/passive-friends.test.js && node --experimental-strip-types --disable-warning=ExperimentalWarning tests/determinism.test.js",
+    "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning tests/passive-friends.test.js && node --experimental-strip-types --disable-warning=ExperimentalWarning tests/engine-view.test.js && node --experimental-strip-types --disable-warning=ExperimentalWarning tests/determinism.test.js",
     "balance": "node --experimental-strip-types --disable-warning=ExperimentalWarning tests/balance.js"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^26.1.2",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.2.0"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.28.0",
+    "radix-ui": "^1.6.7",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "tailwind-merge": "^3.6.0"
   }
 }

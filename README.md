@@ -39,22 +39,46 @@ the compiler without emitting anything.
 
 ## Project structure
 
-The engine is TypeScript; the UI layer is still plain JavaScript. Vite resolves
-both, so imports name the real file (`./graph.ts`) — Node's type stripping does
-not rewrite specifiers, and that is what lets the tests import engine sources
-directly with no build.
+The repo has one hard boundary: **the simulation does not know the UI exists.**
+Everything under `src/engine/` is plain TypeScript with no React and no DOM, and
+the UI reaches it through exactly one file. That is what lets the balancing
+harness run thousands of headless games in Node without touching a line of
+engine code — and what lets the UI be replaced without touching one either.
 
-- `index.html` — Static shell containing the layout, HUD, config form, and log region. Wires DOM IDs used by the client scripts. Also Vite's entry point.
-- `src/app.js` — UI controller: reads form parameters, renders the prompt/choices, logs story text, and drives the engine lifecycle.
-- `src/engine.ts` — Narrative and rules engine. Manages caste-specific behavior, spawn logic, shock diffusion, purge phases, and prompts for player choices. Exports the public shapes a caller sees: `Snapshot`, `Prompt`, `EngineUpdate`, `GameEngine`.
-- `src/state.ts` — Authoritative game state: player node ID, run seed and RNG, timers, and recent events. Home of `Caste`, `Params` and `State`.
-- `src/graph.ts` — Minimal undirected graph helpers (nodes/edges, neighbor lookups, connectivity checks). Pure data structure — no randomness, and no knowledge of castes. Keeps an adjacency index alongside the edge set so `neighbors()` is O(degree).
-- `src/rng.ts` — Seeded random number generator. Every simulation draw comes from here.
-- `src/narrative.ts` — Every string the player reads: job titles, log lines, prompts, endings. Decides nothing; rewrite it without touching the engine.
-- `src/rendering.js` & `src/layout.js` — Canvas drawing and node positioning for the live network view.
-- `src/analytics.js`, `src/charts.js` — Collect per-step metrics and render lightweight sparklines.
-- `src/helpers.ts` — Shared math utilities.
-- `src/styles.css` — Visual theme for the layout, buttons, and canvas.
+Imports name the real file (`./graph.ts`, not `./graph.js`): Node's type
+stripping does not rewrite specifiers, and that is what lets the tests import
+engine sources directly with no build.
+
+**The simulation** — no React, no `document`, no `window`:
+
+- `src/engine/index.ts` — The engine's public surface. Everything outside the folder imports from here and nothing deeper.
+- `src/engine/engine.ts` — Narrative and rules engine: caste behaviour, spawn logic, shock diffusion, purge phases, and the prompts the player answers. Exports the public shapes a caller sees: `Snapshot`, `Prompt`, `EngineUpdate`, `EngineView`, `GameEngine`.
+- `src/engine/state.ts` — Authoritative game state: player node ID, run seed and RNG, timers, recent events. Home of `Caste`, `Params`, `State`.
+- `src/engine/graph.ts` — Minimal undirected graph (nodes/edges, neighbour lookups). Pure data structure — no randomness, no knowledge of castes. Keeps an adjacency index alongside the edge set so `neighbors()` is O(degree).
+- `src/engine/rng.ts` — Seeded random number generator. Every simulation draw comes from here.
+- `src/engine/narrative.ts` — Every string the player reads: job titles, log lines, prompts, endings. Decides nothing; rewrite it without touching the engine.
+- `src/engine/helpers.ts` — Shared math utilities. Deliberately RNG-free.
+
+**The seam** — the only file that imports both React and the engine:
+
+- `src/engine-adapter.ts` — Exposes the engine as a React store via `useSyncExternalStore`. There is no second store; the engine is the store.
+
+**The interface** — React, and free to change:
+
+- `index.html` — Vite's entry point. A `<div id="root">` and nothing else.
+- `src/main.tsx` — Mounts the app.
+- `src/components/` — `App.tsx` picks the screen; `Lobby`, `GameScreen`, `GameOver`, `Tutorial` are the screens; the rest are panels. `ui/` holds the shadcn components.
+- `src/hooks/`, `src/lib/` — `useTheme`, and the `cn` class helper.
+
+**The pixels** — plain JavaScript on purpose; this is canvas and measurement code, not components:
+
+- `src/rendering.js` & `src/layout.js` — Canvas drawing and force-directed positioning, driven by `requestAnimationFrame` outside React's render cycle.
+- `src/analytics.js`, `src/charts.js` — Per-step metrics and lightweight sparklines.
+- `src/styles.css` — The design tokens and layout. Not merely decoration: `rendering.js` reads these custom properties every frame, so they are renderer input.
+- `src/index.css` — Tailwind, plus the mapping from Tailwind's colour utilities onto the tokens above so shadcn components and hand-written panels cannot drift apart.
+
+**Everything else:**
+
 - `tests/` — Headless checks run by `npm test`, plus `tests/balance.js`, the balancing harness.
 
 ## Measuring rule changes
@@ -77,9 +101,9 @@ values in the same commit, and the diff then records that the game changed.
 
 ### UI/UX changes
 
-- **Layout or styling:** Tweak `index.html` for structure and `src/styles.css` for presentation. The UI is plain HTML + CSS + vanilla JS, so refresh to iterate.
-- **HUD/controls:** Add fields to the form in `index.html` and read them in `src/app.js` (update `readParams` and any defaults) to expose new mechanics.
-- **Canvas visuals:** Update `src/rendering.js` for node/edge drawing and `src/layout.js` if you need different positioning heuristics.
+- **Layout or styling:** Structure lives in the components under `src/components/`; presentation in `src/styles.css`. The dev server hot-reloads, so iterate in place.
+- **HUD/controls:** Lobby knobs are a table at the top of `src/components/Lobby.tsx` — a field's label, bounds and default are declared once and drive both the markup and the parsing. Add a row to add a knob.
+- **Canvas visuals:** Update `src/rendering.js` for node/edge drawing and `src/layout.js` if you need different positioning heuristics. Both run outside React; `src/components/NetworkCanvas.tsx` owns the loop.
 
 ### Story and tone
 
@@ -102,9 +126,10 @@ calls them by name.
 ## Contribution tips
 
 - Keep the simulation reproducible: draw randomness from `state.rng` (`next`, `int`, `pick`) and never call `Math.random` inside the engine. `npm test` fails if the engine touches it. Presentation-only randomness, like the canvas jitter in `src/layout.js`, is exempt and must stay out of the simulation stream.
-- Maintain single-source parameters: add defaults to the form, propagate them through `readParams`, and store them in state so saves/logs remain consistent.
-- Favor small, composable helpers in `engine.ts` rather than deep conditionals; most rules operate on sets of nodes or weighted choices.
-- Test fast: the dev server hot-reloads on save. For deeper debugging, log snapshots from `engine.ts` or temporarily expose state via `window` in `app.js`.
+- Maintain single-source parameters: a lobby knob is one row in the `FIELDS` table in `src/components/Lobby.tsx`, which feeds both the markup and the parsing. Do not spell a bound out twice.
+- Keep React out of `src/engine/`. If the UI needs something from the simulation, add it to `src/engine-adapter.ts`. The engine may notify observers (`subscribe`) but must never learn what they are.
+- Favor small, composable helpers in `engine/engine.ts` rather than deep conditionals; most rules operate on sets of nodes or weighted choices.
+- Test fast: the dev server hot-reloads on save. For deeper debugging, log snapshots from `engine/engine.ts`, or subscribe to the engine from a scratch script — no browser required.
 
 ## Exporting runs
 

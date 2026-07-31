@@ -1,6 +1,4 @@
-import { createGameEngine } from '../src/engine.ts';
-import { addNode, addEdge, neighbors } from '../src/graph.ts';
-import { rngFrom } from '../src/rng.ts';
+import { createGameEngine, addNode, addEdge, neighbors, rngFrom } from '../src/engine/index.ts';
 
 function assert(condition, message) {
   if (!condition) {

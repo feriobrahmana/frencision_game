@@ -12,8 +12,7 @@
 // This is a measurement tool, not a pass/fail test: it prints a table and always
 // exits 0. `npm test` runs a tiny sweep of it only to keep it from rotting.
 
-import { createGameEngine } from '../src/engine.ts';
-import { createRng } from '../src/rng.ts';
+import { createGameEngine, createRng } from '../src/engine/index.ts';
 
 export const DEFAULT_PARAMS = {
   zMax: 5,

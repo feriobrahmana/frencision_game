@@ -2,8 +2,7 @@
 // its seed. This is also the safety net for the adjacency-list refactor (0.1) —
 // a pure data-structure change must leave every fingerprint below untouched.
 
-import { createGameEngine } from '../src/engine.ts';
-import { edgeEntries } from '../src/graph.ts';
+import { createGameEngine, edgeEntries } from '../src/engine/index.ts';
 import { sweep, STRATEGIES } from './balance.js';
 
 function assert(condition, message) {

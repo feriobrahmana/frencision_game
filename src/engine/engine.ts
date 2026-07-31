@@ -148,6 +148,29 @@ export interface EngineOptions {
   seed?: Seed;
 }
 
+/**
+ * An immutable read of everything the UI needs, rebuilt once per call that
+ * touches the run. Its object identity is stable in between, which is the
+ * contract `useSyncExternalStore` checks — a view rebuilt on every read would
+ * loop forever.
+ */
+export interface EngineView {
+  /** Bumped once per call, accepted or rejected. */
+  version: number;
+  /**
+   * The whole story so far, not just the lines this call added. Rejected calls
+   * report `events: []`, and a consumer rendering that verbatim would blank the
+   * feed rather than leave it alone.
+   */
+  events: string[];
+  prompt: Prompt;
+  snapshot: Snapshot;
+  /** Positions of nodes the last call removed, for the purge animation. */
+  purgedNodes: PurgedNode[];
+  /** Set when the last call was rejected; the run is otherwise untouched. */
+  error?: string;
+}
+
 export interface GameEngine {
   startGame(params?: StartParams): EngineUpdate;
   continueGame(): EngineUpdate;
@@ -159,6 +182,15 @@ export interface GameEngine {
   getPrompt(): Prompt;
   getRawState(): State;
   getState(): State;
+  /**
+   * Observation, not integration: the engine learns that someone is watching
+   * and nothing else. No framework type appears in this signature, so a test
+   * or a headless sweep can subscribe exactly as React does.
+   *
+   * Returns the unsubscribe function.
+   */
+  subscribe(listener: () => void): () => void;
+  getView(): EngineView;
 }
 
 // --- Rules ---------------------------------------------------------------
@@ -890,16 +922,55 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     };
   }
 
+  // --- Observation -------------------------------------------------------
+  // Everything below is bookkeeping for watchers. It draws no random numbers
+  // and reads no rules, so it cannot move a seeded run.
+
+  const listeners = new Set<() => void>();
+  let version = 0;
+  let view: EngineView = {
+    version,
+    events: [],
+    prompt: ensurePrompt(),
+    snapshot: snapshot(),
+    purgedNodes: [],
+  };
+
+  function publish(update: EngineUpdate): EngineUpdate {
+    version += 1;
+    view = {
+      version,
+      events: story.slice(),
+      prompt: update.prompt,
+      snapshot: update.snapshot,
+      purgedNodes: update.purgedNodes ?? [],
+      error: update.error,
+    };
+    // Iterate a copy: a listener is allowed to unsubscribe while being notified.
+    for (const listener of [...listeners]) listener();
+    return update;
+  }
+
   return {
-    startGame,
-    continueGame,
-    befriend,
-    skipPick,
+    // The four mutators are wrapped here rather than at each `return` inside
+    // them — they have a dozen exit branches between them, and a wrapper at the
+    // boundary cannot miss one.
+    startGame: (params) => publish(startGame(params)),
+    continueGame: () => publish(continueGame()),
+    befriend: (id) => publish(befriend(id)),
+    skipPick: () => publish(skipPick()),
     getLog: () => story.slice(),
     getSeed: () => state.seed,
     getSnapshot: snapshot,
     getPrompt: ensurePrompt,
     getRawState: () => state,
     getState: () => state,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    getView: () => view,
   };
 }

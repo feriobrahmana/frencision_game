@@ -58,6 +58,9 @@ html[data-theme="dark"] {
 
 * { box-sizing: border-box; }
 
+/* The app shell is exactly the viewport and never scrolls itself — each screen
+   owns its own scrolling region instead. Below 900px this is relaxed; see the
+   media query further down. */
 body {
   margin: 0;
   height: 100vh;
@@ -70,14 +73,29 @@ body {
   transition: background-color 0.3s, color 0.3s;
 }
 
-/* UTILS */
-.hidden { display: none !important; }
+/* React mounts here, which puts a div between body and every screen. Without
+   this the screens' `flex: 1` would have nothing to fill: #root would be a
+   plain block sized to its content, not a flex container. */
+#root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
 /* --- LOBBY VIEW --- */
 .view-lobby {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
+  /* Centred while the card fits, anchored to the top once it does not.
+     Plain `center` overflows equally in both directions, and the half that
+     escapes past the top edge cannot be scrolled back to — which left the
+     lower config fields and the start button unreachable on short screens.
+     The first declaration is the fallback for browsers without `safe`. */
   align-items: center;
+  align-items: safe center;
   justify-content: center;
   background: radial-gradient(circle at center, var(--bg-surface) 0%, var(--bg-dark) 100%);
   padding: 20px;
@@ -387,24 +405,21 @@ canvas#networkCanvas { display: block; width: 100%; height: 100%; }
 .choice-btn small { color: var(--text-muted); font-size: 11px; }
 
 @media (max-width: 900px) {
-  .view-game { height: auto; overflow: auto; }
+  /* Narrow screens stack the workspace instead of splitting it, so the page
+     grows past the viewport and the document itself has to scroll. The rules
+     below used to say so without effect: `overflow: auto` on a descendant
+     cannot help while body is still `height: 100vh; overflow: hidden`. */
+  body { height: auto; min-height: 100vh; overflow: auto; }
+  #root { min-height: 100vh; }
+  .view-game { height: auto; overflow: visible; }
   .game-workspace { flex-direction: column; overflow: visible; }
   .viz-container { height: 50vh; min-height: 300px; }
   .narrative-panel { width: 100%; border-left: none; border-top: 1px solid var(--bg-surface); height: 60vh; }
 }
 
 /* --- TUTORIAL OVERLAY --- */
-.tutorial-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.72);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 20px;
-  backdrop-filter: blur(4px);
-}
+/* The overlay that used to live here is now Radix's, styled in index.css —
+   positioning, focus trapping and Escape handling came with it. */
 
 .tutorial-card {
   background: var(--bg-panel);
@@ -413,10 +428,19 @@ canvas#networkCanvas { display: block; width: 100%; height: 100%; }
   padding: 40px 40px 32px;
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 40px);
   box-shadow: 0 25px 60px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
   gap: 32px;
+}
+
+/* Only the slide scrolls; the Back/Next row stays put. Letting the whole card
+   scroll would push the navigation off-screen on exactly the slides long
+   enough to need scrolling in the first place. */
+.tutorial-content {
+  overflow-y: auto;
+  min-height: 0;
 }
 
 .tutorial-slide h2 {
@@ -456,6 +480,7 @@ canvas#networkCanvas { display: block; width: 100%; height: 100%; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-shrink: 0; /* never squeezed by a long slide above it */
 }
 
 .tutorial-nav-btn { padding: 10px 22px; font-size: 14px; }
