@@ -1,8 +1,8 @@
 import { clamp } from './helpers.ts';
-import { createState, resetState, YOU_ID } from './state.ts';
-import { addNode, addEdge, removeNode, neighbors, hasEdge, clearGraph } from './graph.ts';
+import { createState, resetState } from './state.ts';
+import { addNode, addEdge, removeNode, neighbors, hasEdge } from './graph.ts';
 import { randomSeed, seedLabel } from './rng.ts';
-import { JOBS, NARRATIVE, formatCasteName } from './narrative.ts';
+import { JOBS, NARRATIVE } from './narrative.ts';
 import type { Caste, Params, State } from './state.ts';
 import type { Graph, GraphNode } from './graph.ts';
 import type { Rng, Seed } from './rng.ts';
@@ -180,8 +180,12 @@ export interface GameEngine {
   getSeed(): string;
   getSnapshot(): Snapshot;
   getPrompt(): Prompt;
+  /**
+   * The live state object, mutated in place for the engine's lifetime. The
+   * canvas loop and the analytics store read it every frame; nothing outside
+   * the engine writes to it.
+   */
   getRawState(): State;
-  getState(): State;
   /**
    * Observation, not integration: the engine learns that someone is watching
    * and nothing else. No framework type appears in this signature, so a test
@@ -219,13 +223,19 @@ function spawnPerson(state: State): number {
   return addNode(state.graph, { friendly, score: 0, category, job });
 }
 
-function nodesWithinDistance(graph: Graph, startId: number, maxDistance: number): Set<number> {
+/**
+ * Every node reachable from `startId` in at most `maxHops` edges, excluding
+ * `startId` itself. Insertion order is breadth-first over `neighbors()`, which
+ * is load-bearing: `runCasteConnections` draws random numbers while walking the
+ * result, so a different order is a different seeded run.
+ */
+function nodesWithin(graph: Graph, startId: number, maxHops: number): Set<number> {
   const visited = new Set([startId]);
   const reachable = new Set<number>();
   const queue: { id: number; d: number }[] = [{ id: startId, d: 0 }];
   while (queue.length) {
     const { id, d } = queue.shift()!;
-    if (d === maxDistance) continue;
+    if (d === maxHops) continue;
     for (const nb of neighbors(graph, id)) {
       if (visited.has(nb)) continue;
       visited.add(nb);
@@ -233,7 +243,6 @@ function nodesWithinDistance(graph: Graph, startId: number, maxDistance: number)
       queue.push({ id: nb, d: d + 1 });
     }
   }
-  reachable.delete(startId);
   return reachable;
 }
 
@@ -276,7 +285,7 @@ function determinePurgePhase(index: number): PurgePhase {
 }
 
 function computeMedianPlan(nodes: GraphNode[]): PurgePlan {
-  if (!nodes.length) return { threshold: 0, toPurge: [], survivors: nodes.map((n) => n.id) };
+  if (!nodes.length) return { threshold: 0, toPurge: [], survivors: [] };
   const threshold = median(nodes.map((node) => node.score));
   const toPurge = nodes.filter((node) => node.score < threshold).map((node) => node.id);
   const survivors = nodes.filter((node) => node.score >= threshold).map((node) => node.id);
@@ -326,8 +335,8 @@ function recomputeYouCaste(state: State): void {
   let bestCount = -1;
   let bestPriority = Infinity;
   for (const caste of CASTE_LIST) {
-    const count = counts[caste] ?? 0;
-    const priority = CASTE_PRIORITY[caste] ?? Infinity;
+    const count = counts[caste];
+    const priority = CASTE_PRIORITY[caste];
     if (count > bestCount || (count === bestCount && priority < bestPriority)) {
       bestCaste = caste;
       bestCount = count;
@@ -380,7 +389,7 @@ function computeAllowedPickIds(state: State): number[] {
   }
 
   const range = CASTE_PICK_RANGE[state.youCaste] ?? CASTE_PICK_RANGE.default;
-  const reachable = nodesWithinDistance(state.graph, state.youId, range);
+  const reachable = nodesWithin(state.graph, state.youId, range);
   return candidateIds.filter((id) => reachable.has(id));
 }
 
@@ -415,7 +424,7 @@ function runCasteConnections(
     while (created < desiredEdges) {
       const candidatesByCaste = new Map<Caste, number[]>();
       const availableCastes: { caste: Caste; weight: number }[] = [];
-      const withinTwo = nodesWithinDistance(state.graph, node.id, 2);
+      const withinTwo = nodesWithin(state.graph, node.id, 2);
       const sourceIsNewcomer = newcomerSet.has(node.id);
 
       for (const caste of CASTE_LIST) {
@@ -492,30 +501,11 @@ function runCasteConnections(
   return { newEdges: createdTotal };
 }
 
-function bfsWithin(state: State, start: number, hops: number): Set<number> {
-  const seen = new Set([start]);
-  const queue: { id: number; d: number }[] = [{ id: start, d: 0 }];
-  while (queue.length) {
-    const { id, d } = queue.shift()!;
-    if (d === hops) continue;
-    for (const nb of neighbors(state.graph, id)) {
-      if (!seen.has(nb)) {
-        seen.add(nb);
-        queue.push({ id: nb, d: d + 1 });
-      }
-    }
-  }
-  seen.delete(start);
-  return seen;
-}
-
 export function createGameEngine(options: EngineOptions = {}): GameEngine {
   const defaultSeed = options.seed;
+  // `createState` already produces a run at day zero waiting on 'start'; there
+  // is nothing left to initialise here.
   const state = createState(defaultSeed === undefined ? randomSeed() : seedLabel(defaultSeed));
-  state.t = 0;
-  state.pendingPick = null;
-  state.waitingFor = 'start';
-  state.dayStarted = false;
   const story: string[] = [];
 
   function snapshot(): Snapshot {
@@ -544,6 +534,24 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     return text;
   }
 
+  /**
+   * A call the engine declined. The run is untouched, so every field but
+   * `error` is simply the current read.
+   *
+   * `events` carries the whole story rather than an empty array, matching what
+   * the five hand-written rejections in `befriend` did. Note `continueGame`
+   * reports `[]` for a blocked day instead — the two disagree, and only the
+   * fact that consumers read the log off `getView()` keeps that from mattering.
+   */
+  function refuse(error: string): EngineUpdate {
+    return { error, events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot() };
+  }
+
+  /** The run as it now stands, for a call that changed something. */
+  function accept(purgedNodes: PurgedNode[] = []): EngineUpdate {
+    return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
+  }
+
   function reset(params: StartParams = {}): void {
     // `seed` is a run identity, not a simulation parameter — keep it out of
     // state.params so the lobby settings stay a clean set of tuning knobs.
@@ -553,23 +561,10 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
       : defaultSeed !== undefined
         ? seedLabel(defaultSeed)
         : randomSeed();
-    resetState(state, resolvedSeed);
-    state.t = 0;
-    state.pendingPick = null;
-    state.waitingFor = 'start';
-    state.dayStarted = false;
-    state.gameOver = false;
-    state.gameOverReason = null;
-    state.gameOverText = null;
-    state.lastShock = null;
-    state.lastPurge = null;
-    state.purgeCount = 0;
-    state.everFriendIds = new Set();
-    state.friendCasteCounts = new Map();
+    // Params before resetState, which reads budgetMax off them to refill the
+    // budget. Everything else the run accumulates is state.ts's business.
     Object.assign(state.params, simParams);
-    state.budget = state.params.budgetMax;
-    clearGraph(state.graph);
-    state.friends.clear();
+    resetState(state, resolvedSeed);
     story.length = 0;
   }
 
@@ -687,23 +682,22 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     affectedCount: number;
     youHit: boolean;
   } | null {
-    let ids = [...state.graph.nodes.keys()];
-    if (!state.allowYouAsSource) ids = ids.filter((id) => id !== state.youId);
+    // The player is never the source: a shock centred on you would move your own
+    // score by the source's rule rather than by who you know, which is the whole
+    // mechanic. Nothing has ever selected the other behaviour.
+    const ids = [...state.graph.nodes.keys()].filter((id) => id !== state.youId);
     if (!ids.length) return null;
     // Guarded non-empty one line above.
     const src = state.rng.pick(ids)!;
     const srcNode = state.graph.nodes.get(src);
     const caste = srcNode?.category || 'The Stable';
-    const rules = (isCaste(caste) ? CASTE_SHOCK_RULES[caste] : undefined) || CASTE_SHOCK_RULES.default;
-    const positiveRule = rules.positive || CASTE_SHOCK_RULES.default.positive;
-    const negativeRule = rules.negative || CASTE_SHOCK_RULES.default.negative;
-    const positiveProb = clamp(positiveRule.prob ?? CASTE_SHOCK_RULES.default.positive.prob, 0, 1);
-    const isPositive = state.rng.next() < positiveProb;
-    const outcome = isPositive ? positiveRule : negativeRule;
+    const rules = isCaste(caste) ? CASTE_SHOCK_RULES[caste] : CASTE_SHOCK_RULES.default;
+    const isPositive = state.rng.next() < clamp(rules.positive.prob, 0, 1);
+    const outcome = isPositive ? rules.positive : rules.negative;
     const delta = outcome.delta;
     const hops = outcome.hops;
     const kind = isPositive ? 'pos' : 'neg';
-    const affected = bfsWithin(state, src, hops);
+    const affected = nodesWithin(state.graph, src, hops);
     for (const id of affected) {
       const node = state.graph.nodes.get(id);
       if (node) node.score += delta;
@@ -762,20 +756,16 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     for (const line of NARRATIVE.intro) log(line);
     log(NARRATIVE.seedNotice(state.seed));
     beginPick('initial');
-    return {
-      events: story.slice(),
-      prompt: ensurePrompt(),
-      snapshot: snapshot(),
-    };
+    return accept();
   }
 
   function continueGame(): EngineUpdate {
     let purgedNodes: PurgedNode[] = [];
 
-    if (state.pendingPick) {
-      return { events: [], prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
-    }
-    if (state.gameOver) {
+    // A pending pick blocks the day, and a finished run has no next day. Both
+    // report no new events rather than an error: nothing went wrong, there was
+    // simply nothing to advance.
+    if (state.pendingPick || state.gameOver) {
       return { events: [], prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
     }
     state.t += 1;
@@ -789,11 +779,9 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
       if (result.youRemoved) {
         endGame(NARRATIVE.endings.purged.reason, NARRATIVE.endings.purged.text);
         log(formatFriendSummary(state));
-        return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
+        return accept(purgedNodes);
       }
-      if (checkEndgame()) {
-        return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
-      }
+      if (checkEndgame()) return accept(purgedNodes);
     }
 
     const newcomers = growth();
@@ -838,52 +826,22 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
       state.waitingFor = 'continue';
     }
 
-    return { events: story.slice(), prompt: ensurePrompt(), snapshot: snapshot(), purgedNodes };
+    return accept(purgedNodes);
   }
 
   function befriend(id: number): EngineUpdate {
-    if (!state.pendingPick) {
-      return {
-        error: 'No invitation is pending.',
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
-    }
+    if (!state.pendingPick) return refuse('No invitation is pending.');
+
     const target = state.graph.nodes.get(id);
-    if (!target) {
-      return {
-        error: `Node ${id} does not exist.`,
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
-    }
+    if (!target) return refuse(`Node ${id} does not exist.`);
+
     const allowedIds = new Set(state.pendingPick.options.map((node) => node.id));
-    if (!allowedIds.has(id)) {
-      return {
-        error: `Node ${id} cannot be reached right now.`,
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
-    }
-    if (state.budget <= 0) {
-      return {
-        error: 'You have no budget left.',
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
-    }
+    if (!allowedIds.has(id)) return refuse(`Node ${id} cannot be reached right now.`);
+    if (state.budget <= 0) return refuse('You have no budget left.');
     if (hasEdge(state.graph, state.youId, id)) {
-      return {
-        error: `You are already connected to node ${id}.`,
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
+      return refuse(`You are already connected to node ${id}.`);
     }
+
     if (addEdge(state.graph, state.youId, id)) {
       state.friends.add(id);
       recordFriendship(state, id);
@@ -896,30 +854,16 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     }
     state.pendingPick = null;
     if (!state.gameOver) state.waitingFor = 'continue';
-    return {
-      events: story.slice(),
-      prompt: ensurePrompt(),
-      snapshot: snapshot(),
-    };
+    return accept();
   }
 
   function skipPick(): EngineUpdate {
-    if (!state.pendingPick) {
-      return {
-        error: 'There is nothing to skip.',
-        events: story.slice(),
-        prompt: ensurePrompt(),
-        snapshot: snapshot(),
-      };
-    }
+    if (!state.pendingPick) return refuse('There is nothing to skip.');
+
     log(NARRATIVE.pickSkipped);
     state.pendingPick = null;
     if (!state.gameOver) state.waitingFor = 'continue';
-    return {
-      events: story.slice(),
-      prompt: ensurePrompt(),
-      snapshot: snapshot(),
-    };
+    return accept();
   }
 
   // --- Observation -------------------------------------------------------
@@ -946,7 +890,9 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
       purgedNodes: update.purgedNodes ?? [],
       error: update.error,
     };
-    // Iterate a copy: a listener is allowed to unsubscribe while being notified.
+    // Iterate a copy: a listener is allowed to unsubscribe while being notified,
+    // and mutating the Set mid-iteration would skip whoever came after it.
+    // oxlint-disable-next-line unicorn/no-useless-spread -- the copy is the point
     for (const listener of [...listeners]) listener();
     return update;
   }
@@ -964,7 +910,6 @@ export function createGameEngine(options: EngineOptions = {}): GameEngine {
     getSnapshot: snapshot,
     getPrompt: ensurePrompt,
     getRawState: () => state,
-    getState: () => state,
     subscribe: (listener) => {
       listeners.add(listener);
       return () => {

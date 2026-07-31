@@ -5,6 +5,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
+    "lint": "oxlint src tests vite.config.ts",
+    "check": "npm run lint && npm run typecheck && npm test",
     "test": "node --experimental-strip-types --disable-warning=ExperimentalWarning tests/passive-friends.test.js && node --experimental-strip-types --disable-warning=ExperimentalWarning tests/engine-view.test.js && node --experimental-strip-types --disable-warning=ExperimentalWarning tests/determinism.test.js",
     "balance": "node --experimental-strip-types --disable-warning=ExperimentalWarning tests/balance.js"
   },
@@ -14,6 +16,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.0.5",
+    "oxlint": "^1.76.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.2.0"

@@ -1,5 +1,34 @@
 const EXTRA_HIT_PAD = 8;
 
+// Size carries rank. Ghosts are drawn from a purged node's category after the
+// node itself is gone, so the table has to be readable from a category alone —
+// which is why the player's size is applied on top rather than stored here.
+const RADIUS_BY_CATEGORY = new Map([
+  ['The Privileged', 10],
+  ['The Stable', 8],
+]);
+const RADIUS_DEFAULT = 6; // The Poor, and any category the rules do not name
+const RADIUS_YOU = 14;
+
+function radiusFor(category) {
+  return RADIUS_BY_CATEGORY.get(category) ?? RADIUS_DEFAULT;
+}
+
+// Shape carries caste the way radius carries rank, and is read in the same two
+// places: a live node and a ghost of one.
+function shapeFor(category) {
+  if (category === 'The Privileged') return 'hexagon';
+  if (category === 'The Stable') return 'square';
+  return 'circle';
+}
+
+// Colours live in CSS custom properties so the theme toggle repaints the canvas
+// without the renderer knowing a theme exists. Read per draw, not cached: a
+// cached value would survive the toggle and freeze the graph in the old palette.
+function getCss(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#666';
+}
+
 export function createRenderer(canvas, state) {
   const ctx = canvas.getContext('2d');
   let hoveredId = null;
@@ -10,16 +39,7 @@ export function createRenderer(canvas, state) {
   }
 
   function getNodeRadius(node) {
-    if (node.id === state.youId) return 14;
-    if (node.category === 'The Privileged') return 10;
-    if (node.category === 'The Stable') return 8;
-    return 6; // The Poor
-  }
-
-  function getRadiusByCategory(category) {
-    if (category === 'The Privileged') return 10;
-    if (category === 'The Stable') return 8;
-    return 6;
+    return node.id === state.youId ? RADIUS_YOU : radiusFor(node.category);
   }
 
   function getHitNode(x, y) {
@@ -38,10 +58,6 @@ export function createRenderer(canvas, state) {
           }
       }
       return bestId;
-  }
-
-  function getCss(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#666';
   }
 
   function edgeColor(a, b) {
@@ -97,11 +113,7 @@ export function createRenderer(canvas, state) {
 
   function drawNode(node) {
     const radius = getNodeRadius(node);
-
-    // Determine Shape
-    let shape = 'circle';
-    if (node.category === 'The Privileged') shape = 'hexagon';
-    else if (node.category === 'The Stable') shape = 'square';
+    const shape = shapeFor(node.category);
 
     // Determine Colors
     let fill = getCss('--node-fill');
@@ -158,7 +170,7 @@ export function createRenderer(canvas, state) {
     for (const n of nodes) {
       ghostNodes.push({
         x: n.x, y: n.y,
-        r: getRadiusByCategory(n.category),
+        r: radiusFor(n.category),
         category: n.category,
         startTime: now,
       });
@@ -180,10 +192,7 @@ export function createRenderer(canvas, state) {
     for (const ghost of ghostNodes) {
       const t = (now - ghost.startTime) / GHOST_DURATION;
       const alpha = Math.max(0, 1 - t);
-
-      let shape = 'circle';
-      if (ghost.category === 'The Privileged') shape = 'hexagon';
-      else if (ghost.category === 'The Stable') shape = 'square';
+      const shape = shapeFor(ghost.category);
 
       ctx.save();
       ctx.globalAlpha = alpha;

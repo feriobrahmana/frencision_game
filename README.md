@@ -15,6 +15,13 @@ The engine is TypeScript, so the browser needs a build step now. `npm run build`
 emits `dist/`, `npm run preview` serves that build, and `npm run typecheck` runs
 the compiler without emitting anything.
 
+`npm run check` is the one to run before pushing — lint, typecheck and tests in
+that order. Linting is [oxlint](https://oxc.rs) rather than ESLint for a version
+reason, not a preference: no `typescript-eslint` release supports TypeScript 7
+yet (its peer range stops below 6.1), and oxlint parses TypeScript itself. Its
+job here is the class of bug the compiler is configured to let through — unused
+imports, unreachable branches, dead bindings. Config lives in `.oxlintrc.json`.
+
 ## Gameplay loop
 
 - **Daily ticks:** The engine advances one "day" at a time, applying growth, shocks, picks, and purges according to the timers you set.

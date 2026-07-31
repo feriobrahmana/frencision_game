@@ -55,16 +55,12 @@ export interface State {
   gameOverReason: string | null;
   gameOverText: string | null;
   purgeCount: number;
-  allowYouAsSource: boolean;
   everFriendIds: Set<number>;
   /** Keyed by category, not `Caste` — unknown categories land in an 'Other' bucket. */
   friendCasteCounts: Map<string, number>;
   pendingPick: PendingPick | null;
   waitingFor: 'start' | 'continue' | null;
-  dayStarted: boolean;
   lastShock: ShockRecord | null;
-  /** Typed as `null` because nothing ever writes anything else — a dead field. */
-  lastPurge: null;
 }
 
 // Seeds arrive already normalised — `createGameEngine` and `reset` both run
@@ -92,17 +88,24 @@ export function createState(seed: string = randomSeed()): State {
     gameOverReason: null,
     gameOverText: null,
     purgeCount: 0,
-    allowYouAsSource: false,
     everFriendIds: new Set(),
     friendCasteCounts: new Map(),
     pendingPick: null,
     waitingFor: 'start',
-    dayStarted: false,
     lastShock: null,
-    lastPurge: null,
   };
 }
 
+/**
+ * Returns `state` to the shape `createState` produces, in place. Every field
+ * declared on `State` is written here — a new field that is added to the
+ * interface but not to this function survives a restart into the next run, and
+ * that is the kind of bug a golden digest cannot see.
+ *
+ * `state.params` is deliberately *not* reset: it holds the lobby's settings for
+ * the run about to start, so callers assign it before calling — `budget` is
+ * read off `params.budgetMax` here.
+ */
 export function resetState(state: State, seed: string = randomSeed()): void {
   state.graph = createGraph();
   state.seed = seed;
@@ -112,9 +115,12 @@ export function resetState(state: State, seed: string = randomSeed()): void {
   state.budget = state.params.budgetMax;
   state.youCaste = 'The Stable';
   state.gameOver = false;
+  state.gameOverReason = null;
+  state.gameOverText = null;
   state.purgeCount = 0;
   state.everFriendIds = new Set();
   state.friendCasteCounts = new Map();
   state.pendingPick = null;
   state.waitingFor = 'start';
+  state.lastShock = null;
 }
