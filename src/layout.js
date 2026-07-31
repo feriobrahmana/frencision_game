@@ -1,5 +1,3 @@
-import { rand } from './helpers.js';
-
 // Simple Force-Directed Graph Simulation
 // Nodes repel each other, edges act as springs, gravity pulls to center.
 
@@ -11,11 +9,16 @@ const MAX_VELOCITY = 8;
 const DAMPING = 0.92;
 const ITERATIONS = 1; // ticks per frame for stability
 
+// Cosmetic jitter only. Intentionally uses Math.random rather than the engine's
+// seeded RNG: layout runs on the render loop, so drawing from the simulation
+// stream would make the simulation depend on frame rate.
+const jitter = (spread) => (Math.random() - 0.5) * 2 * spread;
+
 function initNode(node, width, height) {
   // If node is at default 0,0 or undefined, move to center with jitter
   if (node.x === undefined || node.y === undefined || (node.x === 0 && node.y === 0)) {
-    node.x = (width / 2) + rand(-50, 50);
-    node.y = (height / 2) + rand(-50, 50);
+    node.x = (width / 2) + jitter(50);
+    node.y = (height / 2) + jitter(50);
     node.vx = 0;
     node.vy = 0;
   }

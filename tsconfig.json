@@ -1,0 +1,34 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+
+    // Imports name the real file (`./graph.ts`). Node's type stripping does not
+    // rewrite specifiers, so tests can import engine sources directly.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+
+    "strict": true,
+    "skipLibCheck": true,
+
+    // `@/` resolves to src/. Vite mirrors this in resolve.alias — both must agree.
+    // Note the UI uses it, the engine does not: src/engine/* stays on relative
+    // imports so it keeps running under plain Node with no bundler resolution.
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+
+    // Remaining plain-JS UI files (rendering, layout, charts, analytics) are
+    // resolved but not type-checked. They stay JS on purpose: they are canvas
+    // and measurement code with no React in them.
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

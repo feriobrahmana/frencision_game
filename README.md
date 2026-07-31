@@ -4,12 +4,16 @@ A text-forward survival story played on a living social graph. Each turn introdu
 
 ## Quick start
 
-1. Serve the static files (no build step required):
-   ```bash
-   python3 -m http.server
-   ```
-2. Open `http://localhost:8000` in your browser.
-3. Adjust the parameters in the left panel and press **Start** to begin a new run.
+```bash
+npm install
+npm start      # Vite dev server, prints the URL (default http://localhost:5173)
+```
+
+Adjust the parameters in the left panel and press **Start** to begin a new run.
+
+The engine is TypeScript, so the browser needs a build step now. `npm run build`
+emits `dist/`, `npm run preview` serves that build, and `npm run typecheck` runs
+the compiler without emitting anything.
 
 ## Gameplay loop
 
@@ -27,6 +31,7 @@ A text-forward survival story played on a living social graph. Each turn introdu
 - **N (Shock period):** Frequency of shock events that propagate influence.
 - **P (Purge period):** Interval between purge reviews.
 - **B (Friend budget):** Total invitations you may extend this run.
+- **Seed:** Leave blank for a fresh run. Enter a previous run's seed — shown in the log and in the snapshot — with the same settings to replay it move for move.
 - **pₛ / nₛ:** Magnitude of positive/negative shocks.
 - **p (Pr(negative)):** Odds that a shock is harmful rather than helpful.
 - **D_score threshold:** Minimum score needed to dodge purges.
@@ -34,43 +39,97 @@ A text-forward survival story played on a living social graph. Each turn introdu
 
 ## Project structure
 
-- `index.html` — Static shell containing the layout, HUD, config form, and log region. Wires DOM IDs used by the client scripts.
-- `src/app.js` — UI controller: reads form parameters, renders the prompt/choices, logs story text, and drives the engine lifecycle.
-- `src/engine.js` — Narrative and rules engine. Manages caste-specific behavior, spawn logic, shock diffusion, purge phases, and prompts for player choices.
-- `src/state.js` — Authoritative game state: player node ID, run metadata, timers, random seeds, and recent events.
-- `src/graph.js` — Minimal undirected graph helpers (nodes/edges, neighbor lookups, connectivity checks).
-- `src/rendering.js` & `src/layout.js` — Canvas drawing and node positioning for the live network view.
-- `src/analytics.js`, `src/charts.js` — Collect per-step metrics and render lightweight sparklines.
-- `src/helpers.js` — Small math/random utilities shared across modules.
-- `src/styles.css` — Visual theme for the layout, buttons, and canvas.
+The repo has one hard boundary: **the simulation does not know the UI exists.**
+Everything under `src/engine/` is plain TypeScript with no React and no DOM, and
+the UI reaches it through exactly one file. That is what lets the balancing
+harness run thousands of headless games in Node without touching a line of
+engine code — and what lets the UI be replaced without touching one either.
+
+Imports name the real file (`./graph.ts`, not `./graph.js`): Node's type
+stripping does not rewrite specifiers, and that is what lets the tests import
+engine sources directly with no build.
+
+**The simulation** — no React, no `document`, no `window`:
+
+- `src/engine/index.ts` — The engine's public surface. Everything outside the folder imports from here and nothing deeper.
+- `src/engine/engine.ts` — Narrative and rules engine: caste behaviour, spawn logic, shock diffusion, purge phases, and the prompts the player answers. Exports the public shapes a caller sees: `Snapshot`, `Prompt`, `EngineUpdate`, `EngineView`, `GameEngine`.
+- `src/engine/state.ts` — Authoritative game state: player node ID, run seed and RNG, timers, recent events. Home of `Caste`, `Params`, `State`.
+- `src/engine/graph.ts` — Minimal undirected graph (nodes/edges, neighbour lookups). Pure data structure — no randomness, no knowledge of castes. Keeps an adjacency index alongside the edge set so `neighbors()` is O(degree).
+- `src/engine/rng.ts` — Seeded random number generator. Every simulation draw comes from here.
+- `src/engine/narrative.ts` — Every string the player reads: job titles, log lines, prompts, endings. Decides nothing; rewrite it without touching the engine.
+- `src/engine/helpers.ts` — Shared math utilities. Deliberately RNG-free.
+
+**The seam** — the only file that imports both React and the engine:
+
+- `src/engine-adapter.ts` — Exposes the engine as a React store via `useSyncExternalStore`. There is no second store; the engine is the store.
+
+**The interface** — React, and free to change:
+
+- `index.html` — Vite's entry point. A `<div id="root">` and nothing else.
+- `src/main.tsx` — Mounts the app.
+- `src/components/` — `App.tsx` picks the screen; `Lobby`, `GameScreen`, `GameOver`, `Tutorial` are the screens; the rest are panels. `ui/` holds the shadcn components.
+- `src/hooks/`, `src/lib/` — `useTheme`, and the `cn` class helper.
+
+**The pixels** — plain JavaScript on purpose; this is canvas and measurement code, not components:
+
+- `src/rendering.js` & `src/layout.js` — Canvas drawing and force-directed positioning, driven by `requestAnimationFrame` outside React's render cycle.
+- `src/analytics.js`, `src/charts.js` — Per-step metrics and lightweight sparklines.
+- `src/styles.css` — The design tokens and layout. Not merely decoration: `rendering.js` reads these custom properties every frame, so they are renderer input.
+- `src/index.css` — Tailwind, plus the mapping from Tailwind's colour utilities onto the tokens above so shadcn components and hand-written panels cannot drift apart.
+
+**Everything else:**
+
+- `tests/` — Headless checks run by `npm test`, plus `tests/balance.js`, the balancing harness.
+
+## Measuring rule changes
+
+Rules are tuned against numbers, not intuition. `npm run balance` plays several
+strategies across the *same* set of seeded worlds and reports how far each got,
+so any difference between rows comes from the strategy rather than luck:
+
+```bash
+npm run balance                       # 200 worlds per strategy, ~6s
+npm run balance -- --runs=500         # audit scale, ~15s
+npm run balance -- --purgePeriod=15   # any lobby parameter can be overridden
+```
+
+Run it before and after a rule change. `npm test` pins current behaviour with
+golden digests, so an intentional rule change will fail it — update the golden
+values in the same commit, and the diff then records that the game changed.
 
 ## Extending the game
 
 ### UI/UX changes
 
-- **Layout or styling:** Tweak `index.html` for structure and `src/styles.css` for presentation. The UI is plain HTML + CSS + vanilla JS, so refresh to iterate.
-- **HUD/controls:** Add fields to the form in `index.html` and read them in `src/app.js` (update `readParams` and any defaults) to expose new mechanics.
-- **Canvas visuals:** Update `src/rendering.js` for node/edge drawing and `src/layout.js` if you need different positioning heuristics.
+- **Layout or styling:** Structure lives in the components under `src/components/`; presentation in `src/styles.css`. The dev server hot-reloads, so iterate in place.
+- **HUD/controls:** Lobby knobs are a table at the top of `src/components/Lobby.tsx` — a field's label, bounds and default are declared once and drive both the markup and the parsing. Add a row to add a knob.
+- **Canvas visuals:** Update `src/rendering.js` for node/edge drawing and `src/layout.js` if you need different positioning heuristics. Both run outside React; `src/components/NetworkCanvas.tsx` owns the loop.
 
 ### Story and tone
 
-- **Caste flavor:** Modify caste names, jobs, and shock behaviors in `src/engine.js` (see `CASTE_LIST`, `JOBS`, `CASTE_SHOCK_RULES`).
-- **Prompts/logging:** Story text is assembled in the engine and delivered through `app.js`. Search for `events.push` and prompt builders in `engine.js` to adjust narration.
-- **Endings:** The game-over prompt lives in `engine.js`; you can add variants keyed to purge counts, budget depletion, or score thresholds.
+All player-facing text lives in `src/narrative.ts`, so wording can be reworked
+without opening the engine. Keep each entry's name and parameters — the engine
+calls them by name.
+
+- **Job titles:** `JOBS`, grouped by caste.
+- **Prompts/logging:** `NARRATIVE` — intro lines, the daily beat, alliance and shock wording.
+- **Endings:** `NARRATIVE.endings`. Which ending fires is a rule (`checkEndgame` in `engine.ts`); how it reads is text.
+- **Caste behaviour:** caste names and their shock/connection rules stay in `src/engine.ts` (`CASTE_LIST`, `CASTE_SHOCK_RULES`) — those are mechanics, not copy.
 
 ### Mechanics & systems
 
-- **Spawn dynamics:** Adjust spawn probabilities and connection bias by editing the caste weights and `makeProb` entries in `engine.js`.
-- **Shock diffusion:** Tune hop distance and deltas in `CASTE_SHOCK_RULES`, or alter propagation in `spreadShock` (engine) and scoring in `state.js`.
-- **Purges:** Change thresholds/phases in `determinePurgePhase` and the median/percentile planners in `engine.js`.
+- **Spawn dynamics:** Adjust spawn probabilities and connection bias by editing the caste weights and `makeProb` entries in `engine.ts`.
+- **Shock diffusion:** Tune hop distance and deltas in `CASTE_SHOCK_RULES`, or alter propagation in `applyShock`/`bfsWithin` (engine).
+- **Purges:** Change thresholds/phases in `determinePurgePhase` and the median/percentile planners in `engine.ts`.
 - **Analytics:** `src/analytics.js` collects degree, clustering, density, and purge statistics each tick; extend it to capture new mechanics and expose via `charts.js`.
 
 ## Contribution tips
 
-- Keep mechanics deterministic per tick by using the shared random helpers in `src/helpers.js`—avoid ad-hoc `Math.random` so analytics stay comparable.
-- Maintain single-source parameters: add defaults to the form, propagate them through `readParams`, and store them in state so saves/logs remain consistent.
-- Favor small, composable helpers in `engine.js` rather than deep conditionals; most rules operate on sets of nodes or weighted choices.
-- Test fast: reload the page after edits. For deeper debugging, log snapshots from `engine.js` or temporarily expose state via `window` in `app.js`.
+- Keep the simulation reproducible: draw randomness from `state.rng` (`next`, `int`, `pick`) and never call `Math.random` inside the engine. `npm test` fails if the engine touches it. Presentation-only randomness, like the canvas jitter in `src/layout.js`, is exempt and must stay out of the simulation stream.
+- Maintain single-source parameters: a lobby knob is one row in the `FIELDS` table in `src/components/Lobby.tsx`, which feeds both the markup and the parsing. Do not spell a bound out twice.
+- Keep React out of `src/engine/`. If the UI needs something from the simulation, add it to `src/engine-adapter.ts`. The engine may notify observers (`subscribe`) but must never learn what they are.
+- Favor small, composable helpers in `engine/engine.ts` rather than deep conditionals; most rules operate on sets of nodes or weighted choices.
+- Test fast: the dev server hot-reloads on save. For deeper debugging, log snapshots from `engine/engine.ts`, or subscribe to the engine from a scratch script — no browser required.
 
 ## Exporting runs
 

@@ -1,0 +1,75 @@
+@import 'tailwindcss';
+
+/* The game's own design tokens and layout. Kept as-is on purpose: the canvas
+   renderer reads these custom properties at draw time via getComputedStyle, so
+   they are not decoration — they are renderer input. Visual rework is 1.5. */
+@import './styles.css';
+
+/* Dark mode is driven by html[data-theme="dark"], which styles.css already
+   defines and the theme toggle already sets. Pointing Tailwind's `dark:`
+   variant at the same attribute keeps one switch instead of two that can
+   disagree. */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/* Bridge: shadcn components are written against Tailwind colour utilities
+   (bg-card, text-muted-foreground, ...). Rather than introducing a second
+   palette, each utility is mapped onto the token the game already uses, so a
+   shadcn Button and a hand-written panel cannot drift apart.
+ *
+ * Note --color-accent maps to a surface, not to the game's --accent. The two
+ * systems use that name for different things: to the game it is the primary
+ * blue (and rendering.js draws the player with it), to shadcn it is a muted
+ * hover background. Mapping shadcn's `accent` onto the game's would tint every
+ * hover state blue and, worse, invite someone to "fix" --accent in styles.css
+ * and silently repaint the canvas. */
+@theme inline {
+  --color-background: var(--bg-dark);
+  --color-foreground: var(--text-main);
+
+  --color-card: var(--bg-panel);
+  --color-card-foreground: var(--text-main);
+  --color-popover: var(--bg-panel);
+  --color-popover-foreground: var(--text-main);
+
+  --color-primary: var(--accent);
+  --color-primary-foreground: #ffffff;
+
+  --color-secondary: var(--bg-surface);
+  --color-secondary-foreground: var(--text-main);
+
+  --color-muted: var(--bg-surface);
+  --color-muted-foreground: var(--text-muted);
+
+  --color-accent: var(--bg-surface);
+  --color-accent-foreground: var(--text-main);
+
+  --color-destructive: var(--danger);
+  --color-destructive-foreground: #ffffff;
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --color-border: var(--bg-surface);
+  --color-input: var(--bg-surface);
+  --color-ring: var(--accent);
+
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+}
+
+/* shadcn's Button and friends read --radius directly rather than through a
+   utility, so it needs to exist outside @theme as well. */
+:root {
+  --radius: var(--radius-md);
+}
+
+/* Radix renders the dialog overlay itself, so the old .tutorial-overlay rule
+   has nowhere to attach. Same weight and blur as before. */
+[data-slot='dialog-overlay'] {
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}

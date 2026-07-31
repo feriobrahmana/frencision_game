@@ -1,5 +1,3 @@
-import { edgeEntries } from './graph.js';
-
 export function createAnalyticsStore(onUpdate) {
   const analytics = [];
   const recordMap = new Map();
@@ -39,12 +37,10 @@ export function createAnalyticsStore(onUpdate) {
     rec.avgDegree = n > 0 ? (2 * m) / n : 0;
     rec.density = n > 1 ? (2 * m) / (n * (n - 1)) : 0;
 
+    // Sets rather than the graph's own arrays: the triangle count below needs
+    // O(1) membership, not iteration order.
     const adjacency = new Map();
-    for (const id of graph.nodes.keys()) adjacency.set(id, new Set());
-    for (const [a, b] of edgeEntries(graph)) {
-      adjacency.get(a)?.add(b);
-      adjacency.get(b)?.add(a);
-    }
+    for (const [id, list] of graph.adj) adjacency.set(id, new Set(list));
 
     let trianglesTimes3 = 0;
     let triplets = 0;
