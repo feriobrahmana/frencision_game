@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+
+    // Imports name the real file (`./graph.ts`). Node's type stripping does not
+    // rewrite specifiers, so tests can import engine sources directly.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noEmit": true,
+
+    "strict": true,
+    "skipLibCheck": true,
+
+    // The UI layer is still plain JS (migrated in Phase 1). Resolved, not checked.
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

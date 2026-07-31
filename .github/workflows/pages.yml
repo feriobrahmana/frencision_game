@@ -21,8 +21,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The engine is TypeScript; the browser gets what Vite emits into dist/,
+      # not the repo as it stands. Uploading the source tree would ship an
+      # index.html asking for src/app.js, which imports .ts the browser cannot load.
+      - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: dist
       - id: deploy
         uses: actions/deploy-pages@v4

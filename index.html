@@ -70,6 +70,13 @@
             <small style="font-size: 10px; color: var(--text-dim); text-transform: none; display: block; margin-top: 4px;">Max Invites</small>
           </label>
         </div>
+        <div class="config-group">
+          <label title="Reuse a seed to replay the exact same run. Leave blank for a fresh one." style="grid-column: 1 / -1;">
+            <span>Seed</span>
+            <input type="text" name="seed" placeholder="blank = random" autocomplete="off" />
+            <small style="font-size: 10px; color: var(--text-dim); text-transform: none; display: block; margin-top: 4px;">Same seed + same settings = identical run</small>
+          </label>
+        </div>
         <div class="form-actions" style="display: flex; gap: 12px;">
           <button type="button" id="btnHowToPlay" class="btn btn-xl" style="background: var(--bg-surface); color: var(--text-main); flex: 1;">How to Play</button>
           <button type="button" id="btnStart" class="btn btn-xl btn-primary" style="flex: 2;">Initialize Network</button>

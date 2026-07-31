@@ -1,8 +1,8 @@
-import { createGameEngine } from './engine.js';
+import { createGameEngine } from './engine.ts';
 import { createRenderer } from './rendering.js';
 import { layoutGraph } from './layout.js';
-import { clamp } from './helpers.js';
-import { neighbors } from './graph.js';
+import { clamp } from './helpers.ts';
+import { neighbors } from './graph.ts';
 import { createAnalyticsStore } from './analytics.js';
 import { createCharts } from './charts.js';
 
@@ -108,7 +108,7 @@ function readParams() {
     if (Number.isNaN(parsed)) return fallback;
     return clamp(parsed, lo, hi);
   };
-  return {
+  const params = {
     zMax: toInt('zMax', 0, 10, 5),
     edgesPerNode: toInt('edgesPerNode', 0, 5, 2),
     pickPeriod: toInt('pickPeriod', 1, 20, 7),
@@ -116,6 +116,10 @@ function readParams() {
     purgePeriod: toInt('purgePeriod', 2, 30, 10),
     budgetMax: toInt('budgetMax', 0, 50, 10),
   };
+  // Blank means "pick a fresh seed" — the engine reports whichever it used.
+  const seed = String(formData.get('seed') ?? '').trim();
+  if (seed) params.seed = seed;
+  return params;
 }
 
 // --- DATA TABLE LOGIC ---

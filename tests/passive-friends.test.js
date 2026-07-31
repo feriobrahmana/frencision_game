@@ -1,5 +1,6 @@
-import { createGameEngine } from './src/engine.js';
-import { addNode, addEdge, neighbors } from './src/graph.js';
+import { createGameEngine } from '../src/engine.ts';
+import { addNode, addEdge, neighbors } from '../src/graph.ts';
+import { rngFrom } from '../src/rng.ts';
 
 function assert(condition, message) {
   if (!condition) {
@@ -8,9 +9,7 @@ function assert(condition, message) {
 }
 
 function runPassiveFriendSmokeTest() {
-  const originalRandom = Math.random;
-
-  const engine = createGameEngine();
+  const engine = createGameEngine({ seed: 'passive-friend-smoke' });
   const state = engine.getRawState();
   engine.startGame({
     zMax: 0,
@@ -51,11 +50,16 @@ function runPassiveFriendSmokeTest() {
     0.01, // weighted caste pick resolves to The Stable
     0.01, // target choice resolves to the only stable target: the player
   ];
+  // Swap in a scripted generator for exactly one day. The engine reads
+  // state.rng on every draw, so no test-only branch is needed inside it.
+  const realRng = state.rng;
   let i = 0;
-  Math.random = () => sequence[i++] ?? originalRandom();
+  state.rng = rngFrom(() => (i < sequence.length ? sequence[i++] : realRng.next()), 'scripted');
 
   const result = engine.continueGame();
-  Math.random = originalRandom;
+  state.rng = realRng;
+
+  assert(i === sequence.length, `Scripted sequence should be fully consumed (used ${i} of ${sequence.length}).`);
 
   const currentFriendCount = neighbors(state.graph, state.youId).length;
   assert(currentFriendCount > initialFriendCount, 'Player should gain a passive friend.');
