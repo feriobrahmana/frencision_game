@@ -1,7 +1,6 @@
 ---
 paths:
   - "src/components/**/*.tsx"
-  - "src/App.tsx"
 ---
 
 # UI — komponen React
